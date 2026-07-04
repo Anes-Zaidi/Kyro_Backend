@@ -1,0 +1,48 @@
+# dependencies
+node_modules/
+
+# build
+dist/
+
+# env (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# test
+coverage/
+
+# typescript
+*.tsbuildinfo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Google OAuth / service account secrets
+client_secret*.json
+*-credentials.json
+credentials.json
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+migrations/
+
+
+# Cursor / agent tooling
+.agents/
+skills-lock.json
+
+# IDE
+.vscode/
+.idea/
+
+gitignore
