@@ -9,6 +9,10 @@ import {
   upsertLifeArea,
   upsertProfile,
 } from "../services/db/profile";
+import {
+  deactivatePreferenceBySourceId,
+  syncProfileLearnedPreferences,
+} from "../services/db/preferences";
 import { seedNotificationPreferences } from "../services/db/notifications";
 import {
   planningPrefsChanged,
@@ -34,6 +38,13 @@ const UpdateProfileSchema = z
   })
   .strict();
 
+const LifeAreaSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1, "Life area name is required"),
+  color: z.string().trim().nullish(),
+  icon: z.string().trim().nullish(),
+});
+
 profileRouter.get(
   "/",
   ah(async (req, res) => {
@@ -44,6 +55,9 @@ profileRouter.get(
       return;
     }
     const lifeAreas = await getLifeAreas(userId);
+    await syncProfileLearnedPreferences(userId, profile, lifeAreas).catch(
+      (err) => console.error("[profile] sync learned preferences failed:", err),
+    );
     res.json({ profile, life_areas: lifeAreas });
   }),
 );
@@ -73,6 +87,11 @@ profileRouter.put(
       );
     }
 
+    const lifeAreas = await getLifeAreas(userId);
+    await syncProfileLearnedPreferences(userId, profile, lifeAreas).catch(
+      (err) => console.error("[profile] sync learned preferences failed:", err),
+    );
+
     res.json({ profile, planningStarted: shouldPlan });
   }),
 );
@@ -80,7 +99,16 @@ profileRouter.put(
 profileRouter.post(
   "/life-areas",
   ah(async (req, res) => {
-    const lifeArea = await upsertLifeArea(req.user!.id, req.body ?? {});
+    const parsed = LifeAreaSchema.parse(req.body ?? {});
+    const userId = req.user!.id;
+    const lifeArea = await upsertLifeArea(userId, parsed);
+    const profile = await getProfile(userId);
+    const lifeAreas = await getLifeAreas(userId);
+    if (profile) {
+      await syncProfileLearnedPreferences(userId, profile, lifeAreas).catch(
+        (err) => console.error("[profile] sync learned preferences failed:", err),
+      );
+    }
     res.status(201).json({ life_area: lifeArea });
   }),
 );
@@ -88,7 +116,19 @@ profileRouter.post(
 profileRouter.delete(
   "/life-areas/:id",
   ah(async (req, res) => {
-    await deleteLifeArea(req.user!.id, String(req.params.id));
+    const userId = req.user!.id;
+    const id = String(req.params.id);
+    await deleteLifeArea(userId, id);
+    await deactivatePreferenceBySourceId(userId, `profile:life_area:${id}`).catch(
+      () => undefined,
+    );
+    const profile = await getProfile(userId);
+    const lifeAreas = await getLifeAreas(userId);
+    if (profile) {
+      await syncProfileLearnedPreferences(userId, profile, lifeAreas).catch(
+        (err) => console.error("[profile] sync learned preferences failed:", err),
+      );
+    }
     res.status(204).end();
   }),
 );

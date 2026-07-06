@@ -1,8 +1,9 @@
-import { localDateKey } from "../../lib/dates";
+import { localDateKey, buildTodayTimeContext } from "../../lib/dates";
 import { errorMessage } from "../../lib/errors";
 import { filterAllDayEvents } from "../../lib/calendar-planning";
 import {
   parseMissedItemPayload,
+  parseMissedItemsBulkPayload,
   type FollowUpPrompt,
 } from "../../lib/follow-up";
 import { getProfile } from "../db/profile";
@@ -18,6 +19,7 @@ import {
   buildAllDayBlockedFollowUp,
   buildEmptyPlanFollowUp,
   buildMissedItemRescheduleFollowUp,
+  buildReplanRemainderFollowUp,
 } from "./prompts";
 
 export type FollowUpHandlerResult = {
@@ -186,6 +188,106 @@ async function handleMissedItemRescheduleNo(
   };
 }
 
+async function handleMissedItemsBulkRemoveYes(
+  userId: string,
+  localDate: string,
+  tz: string | null,
+  payload: Record<string, unknown> | undefined,
+): Promise<FollowUpHandlerResult> {
+  const bulk = parseMissedItemsBulkPayload(payload);
+  if (!bulk) {
+    return {
+      reply: "I couldn't tell which blocks to remove — try describing it again.",
+    };
+  }
+
+  const ids: string[] = [];
+  for (const item of bulk.items) {
+    const resolved = await resolveScheduleItemIdsForLabel(
+      userId,
+      item.label,
+      item.scheduleItemIds,
+      localDate,
+      tz,
+    );
+    ids.push(...resolved);
+  }
+
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length === 0) {
+    return {
+      reply: "I couldn't find those blocks on today's schedule — they may already be removed.",
+    };
+  }
+
+  await cancelScheduleItems(userId, uniqueIds);
+  const count = uniqueIds.length;
+  const deferNote = bulk.deferToTomorrow
+    ? " They'll come back in tomorrow's plan."
+    : "";
+
+  const schedule = await getTodaySchedule(userId, localDate, tz);
+  const { scheduleUpcoming } = buildTodayTimeContext(tz, schedule);
+  const offerReplan =
+    bulk.replanRemainder || scheduleUpcoming.length > 0;
+
+  return {
+    reply: `Done — I've removed ${count} block${count === 1 ? "" : "s"} from today's plan.${deferNote}`,
+    scheduleCount: 0,
+    planChanged: true,
+    followUp: offerReplan ? buildReplanRemainderFollowUp() : null,
+  };
+}
+
+async function handleMissedItemsBulkRemoveNo(
+  payload: Record<string, unknown> | undefined,
+): Promise<FollowUpHandlerResult> {
+  const bulk = parseMissedItemsBulkPayload(payload);
+  if (!bulk || bulk.items.length === 0) {
+    return { reply: "Got it — tell me if you'd like to adjust anything else." };
+  }
+  if (bulk.items.length === 1) {
+    return handleMissedItemRemoveNo({
+      label: bulk.items[0].label,
+      scheduleItemIds: bulk.items[0].scheduleItemIds,
+      taskId: bulk.items[0].taskId ?? null,
+    });
+  }
+  return {
+    reply: `No problem — we'll keep those ${bulk.items.length} blocks on the plan.`,
+  };
+}
+
+async function handleReplanRemainderYes(
+  userId: string,
+): Promise<FollowUpHandlerResult> {
+  try {
+    const planning = await runUserPlanning(
+      userId,
+      undefined,
+      "User cleared missed blocks; replan remaining time today from current local time.",
+    );
+    return handlePlanningResult(planning);
+  } catch (err) {
+    const profile = await getProfile(userId);
+    const tz = profile?.timezone ?? null;
+    const localDate = localDateKey(tz);
+    return recoverPlanningFailure(
+      userId,
+      localDate,
+      tz,
+      err,
+      "I couldn't replan the rest of today just now.",
+    );
+  }
+}
+
+async function handleReplanRemainderNo(): Promise<FollowUpHandlerResult> {
+  return {
+    reply: "Sounds good — we'll keep the rest of today as is.",
+  };
+}
+
 export async function runFollowUpAction(
   userId: string,
   action: string,
@@ -280,6 +382,18 @@ export async function runFollowUpAction(
 
     case "missed_item_reschedule_no":
       return handleMissedItemRescheduleNo(payload);
+
+    case "missed_items_bulk_remove_yes":
+      return handleMissedItemsBulkRemoveYes(userId, localDate, tz, payload);
+
+    case "missed_items_bulk_remove_no":
+      return handleMissedItemsBulkRemoveNo(payload);
+
+    case "replan_remainder_yes":
+      return handleReplanRemainderYes(userId);
+
+    case "replan_remainder_no":
+      return handleReplanRemainderNo();
 
     default:
       return { reply: "" };

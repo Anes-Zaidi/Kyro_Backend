@@ -2,8 +2,19 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth";
 import { ah } from "../lib/asyncHandler";
-import { createGoal, getGoals, updateGoal } from "../services/db/goals";
+import {
+  createGoal,
+  deleteGoal,
+  getGoals,
+  isInboxGoal,
+  updateGoal,
+} from "../services/db/goals";
+import { generateGoalDecomposeQuestions } from "../services/ai/goal-decompose-intake";
 import { decomposeGoal } from "../services/ai/goal-decomposer";
+import {
+  BaselineDecomposeSchema,
+  DecomposeGoalSchema,
+} from "../schemas/goal-decompose";
 
 export const goalsRouter = Router();
 goalsRouter.use(requireAuth);
@@ -29,17 +40,12 @@ const UpdateGoalSchema = z
   })
   .partial();
 
-const DecomposeGoalSchema = z.object({
-  target_date: z.string().datetime().nullish(),
-  weekly_hours: z.string().nullish(),
-  obstacle: z.string().nullish(),
-  notes: z.string().nullish(),
-});
-
 goalsRouter.get(
   "/",
   ah(async (req, res) => {
-    const goals = await getGoals(req.user!.id);
+    const goals = (await getGoals(req.user!.id)).filter(
+      (goal) => !isInboxGoal(goal),
+    );
     res.json({ goals });
   }),
 );
@@ -59,6 +65,19 @@ goalsRouter.post(
       progress: 0,
     });
     res.status(201).json({ goal });
+  }),
+);
+
+goalsRouter.post(
+  "/:id/decompose/intake",
+  ah(async (req, res) => {
+    const parsed = BaselineDecomposeSchema.parse(req.body ?? {});
+    const result = await generateGoalDecomposeQuestions(
+      req.user!.id,
+      String(req.params.id),
+      parsed,
+    );
+    res.json(result);
   }),
 );
 
@@ -85,5 +104,26 @@ goalsRouter.put(
       parsed,
     );
     res.json({ goal });
+  }),
+);
+
+goalsRouter.delete(
+  "/:id",
+  ah(async (req, res) => {
+    try {
+      await deleteGoal(req.user!.id, String(req.params.id));
+      res.status(204).end();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Delete failed";
+      if (message === "Goal not found") {
+        res.status(404).json({ error: message });
+        return;
+      }
+      if (message === "Inbox goal cannot be deleted") {
+        res.status(400).json({ error: message });
+        return;
+      }
+      throw err;
+    }
   }),
 );

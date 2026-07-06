@@ -19,11 +19,19 @@ export type MissedItemPayload = {
   taskId?: string | null;
 };
 
+export type MissedItemsBulkPayload = {
+  items: MissedItemPayload[];
+  deferToTomorrow?: boolean;
+  replanRemainder?: boolean;
+};
+
 export const FOLLOW_UP_PROMPT_IDS = {
   ALL_DAY_BLOCKS: "all_day_blocks_planning",
   EMPTY_PLAN: "empty_plan_adjust",
   MISSED_ITEM_REMOVE: "missed_item_remove",
   MISSED_ITEM_RESCHEDULE: "missed_item_reschedule",
+  MISSED_ITEMS_BULK_REMOVE: "missed_items_bulk_remove",
+  REPLAN_REMAINDER: "replan_remainder",
 } as const;
 
 export function findFollowUpAction(
@@ -46,6 +54,14 @@ export function findFollowUpAction(
     [FOLLOW_UP_PROMPT_IDS.MISSED_ITEM_RESCHEDULE]: {
       yes_reschedule: "missed_item_reschedule_yes",
       no_keep: "missed_item_reschedule_no",
+    },
+    [FOLLOW_UP_PROMPT_IDS.MISSED_ITEMS_BULK_REMOVE]: {
+      yes_remove: "missed_items_bulk_remove_yes",
+      no_keep: "missed_items_bulk_remove_no",
+    },
+    [FOLLOW_UP_PROMPT_IDS.REPLAN_REMAINDER]: {
+      yes_replan: "replan_remainder_yes",
+      no_keep: "replan_remainder_no",
     },
   };
   return map[promptId]?.[optionId] ?? null;
@@ -70,5 +86,24 @@ export function parseMissedItemPayload(
     label: payload.label.trim(),
     scheduleItemIds,
     taskId,
+  };
+}
+
+export function parseMissedItemsBulkPayload(
+  payload: Record<string, unknown> | undefined,
+): MissedItemsBulkPayload | null {
+  if (!payload || !Array.isArray(payload.items)) return null;
+  const items = payload.items
+    .map((entry) =>
+      typeof entry === "object" && entry !== null
+        ? parseMissedItemPayload(entry as Record<string, unknown>)
+        : null,
+    )
+    .filter((item): item is MissedItemPayload => item !== null);
+  if (items.length === 0) return null;
+  return {
+    items,
+    deferToTomorrow: payload.deferToTomorrow === true,
+    replanRemainder: payload.replanRemainder === true,
   };
 }

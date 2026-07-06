@@ -1,7 +1,10 @@
 import { supabaseAdmin } from "../../lib/supabase";
 import type { Enums, TablesInsert, TablesUpdate } from "../../types/database.types";
 import { dayBoundsForDate } from "../../lib/dates";
-import { ensureDefaultMilestone, assertMilestoneOwnership } from "./milestones";
+import {
+  assertMilestoneOwnership,
+  ensureDefaultMilestone,
+} from "./milestones";
 
 /**
  * High-importance tasks (importance >= 3) that are pending/scheduled and either
@@ -88,6 +91,8 @@ export type TaskPatch = {
   estimated_minutes?: number | null;
   energy_level?: Enums<"energy_level"> | null;
   status?: Enums<"task_status">;
+  milestone_id?: string;
+  goal_id?: string;
 };
 
 export async function updateTask(
@@ -100,6 +105,14 @@ export async function updateTask(
   const row: TablesUpdate<"tasks"> = {
     updated_at: new Date().toISOString(),
   };
+
+  if (patch.milestone_id !== undefined) {
+    await assertMilestoneOwnership(userId, patch.milestone_id);
+    row.milestone_id = patch.milestone_id;
+  } else if (patch.goal_id !== undefined) {
+    const milestone = await ensureDefaultMilestone(userId, patch.goal_id);
+    row.milestone_id = milestone.id;
+  }
 
   if (patch.title !== undefined) row.title = patch.title;
   if (patch.description !== undefined) row.description = patch.description;

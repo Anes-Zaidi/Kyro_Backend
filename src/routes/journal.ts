@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth";
+import { journalLimiter } from "../middleware/rateLimit";
 import { ah } from "../lib/asyncHandler";
 import {
   getRecentEntries,
@@ -13,6 +14,7 @@ import { localDateKey } from "../lib/dates";
 
 export const journalRouter = Router();
 journalRouter.use(requireAuth);
+journalRouter.use(journalLimiter);
 
 journalRouter.get(
   "/today",

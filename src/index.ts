@@ -16,6 +16,7 @@ import { scheduleRouter } from "./routes/schedule";
 import { todayRouter } from "./routes/today";
 import { planRouter } from "./routes/plan";
 import { brainDumpsRouter } from "./routes/brain-dumps";
+import { ideasRouter } from "./routes/ideas";
 import { journalRouter } from "./routes/journal";
 import { remindersRouter } from "./routes/reminders";
 import { preferencesRouter } from "./routes/preferences";
@@ -27,8 +28,12 @@ import { startScheduler } from "./services/notifications/scheduler";
 import { normalizeApiError } from "./lib/errors";
 import { logError } from "./lib/logger";
 import { requestLogger } from "./middleware/requestLogger";
+import { apiCacheHeaders } from "./middleware/apiCache";
+import { demoChatLimiter } from "./middleware/rateLimit";
 
 const app = express();
+app.set("trust proxy", 1);
+app.set("etag", false);
 const port = Number(process.env.PORT ?? 4000);
 const corsOrigin = process.env.CORS_ORIGIN ?? "http://localhost:3000";
 
@@ -46,12 +51,13 @@ app.post(
 
 app.use(express.json({ limit: "1mb" }));
 app.use(requestLogger);
+app.use("/api", apiCacheHeaders);
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.use("/api/chat", chatRouter);
+app.use("/api/chat", demoChatLimiter, chatRouter);
 
 app.use("/api/profile", profileRouter);
 app.use("/api/goals", goalsRouter);
@@ -62,6 +68,7 @@ app.use("/api/schedule", scheduleRouter);
 app.use("/api/today", todayRouter);
 app.use("/api/plan", planRouter);
 app.use("/api/brain-dumps", brainDumpsRouter);
+app.use("/api/ideas", ideasRouter);
 app.use("/api/journal", journalRouter);
 app.use("/api/reminders", remindersRouter);
 app.use("/api/preferences", preferencesRouter);

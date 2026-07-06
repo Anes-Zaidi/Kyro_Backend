@@ -155,6 +155,7 @@ export async function generatePlan(
       { role: "user", content: JSON.stringify(context) },
     ],
     PlanSchema,
+    { userId, action: "daily_plan" },
   );
 
   const runId = randomUUID();

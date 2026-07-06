@@ -34,7 +34,7 @@ credentials.json
 supabase/.temp/
 supabase/.branches/
 
-migrations/
+.migrations/
 
 
 # Cursor / agent tooling

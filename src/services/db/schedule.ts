@@ -4,7 +4,12 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from "../../types/database.types";
-import { dayBoundsForDate, weekBounds } from "../../lib/dates";
+import {
+  dayBoundsForDate,
+  partitionScheduleByNow,
+  weekBounds,
+  type ScheduleSliceItem,
+} from "../../lib/dates";
 import { validateSchedulePatch } from "../../lib/schedule-patch";
 import { deleteExportedItem } from "../integrations/google-calendar";
 
@@ -187,4 +192,12 @@ export async function resolveScheduleItemIdsForLabel(
         item.title.toLowerCase().includes(needle),
     )
     .map((item) => item.id);
+}
+
+/** Returns scheduled items on today's plan that have already ended. */
+export function resolvePastScheduleItems<T extends ScheduleSliceItem>(
+  schedule: T[],
+  nowIso: string,
+): T[] {
+  return partitionScheduleByNow(schedule, nowIso).schedulePast;
 }

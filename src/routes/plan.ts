@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth";
+import { planLimiter } from "../middleware/rateLimit";
 import { ah } from "../lib/asyncHandler";
 import { generatePlan } from "../services/ai/planner";
 import type { Enums } from "../types/database.types";
@@ -9,6 +10,7 @@ planRouter.use(requireAuth);
 
 planRouter.post(
   "/",
+  planLimiter,
   ah(async (req, res) => {
     const trigger: Enums<"planning_trigger"> =
       req.body?.trigger ?? "manual";

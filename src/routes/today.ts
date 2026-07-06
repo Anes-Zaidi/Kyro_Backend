@@ -1,15 +1,24 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth";
+import { todayChatLimiter } from "../middleware/rateLimit";
 import { ah } from "../lib/asyncHandler";
 import { detectImmediatePlanIntent } from "../lib/plan-intent";
-import { findFollowUpAction } from "../lib/follow-up";
+import {
+  detectBulkMissedReport,
+  detectMissedItemReport,
+  detectRejectedTimeSlot,
+  extractLabelFromTimeProposal,
+} from "../lib/missed-item-intent";
+import { buildTodayTimeContext, localDateKey } from "../lib/dates";
 import { errorMessage } from "../lib/errors";
-import { localDateKey } from "../lib/dates";
 import { filterAllDayEvents } from "../lib/calendar-planning";
 import { getProfile, upsertProfile } from "../services/db/profile";
 import { getDayEvents } from "../services/db/calendar";
-import { getTodaySchedule } from "../services/db/schedule";
+import {
+  getTodaySchedule,
+  resolveScheduleItemIdsForLabel,
+} from "../services/db/schedule";
 import { getTodayTasks } from "../services/db/tasks";
 import { getActivePreferences } from "../services/db/preferences";
 import {
@@ -27,8 +36,11 @@ import {
   buildAllDayBlockedFollowUp,
   buildEmptyPlanFollowUp,
   buildMissedItemRemoveFollowUp,
+  buildMissedItemRescheduleFollowUp,
+  buildMissedItemsBulkRemoveFollowUp,
 } from "../services/follow-up/prompts";
-import type { FollowUpPrompt } from "../lib/follow-up";
+import type { FollowUpPrompt, MissedItemPayload } from "../lib/follow-up";
+import { findFollowUpAction } from "../lib/follow-up";
 
 export const todayRouter = Router();
 todayRouter.use(requireAuth);
@@ -89,6 +101,7 @@ async function refreshCalendarIfConnected(userId: string, localDate: string) {
 
 todayRouter.post(
   "/chat",
+  todayChatLimiter,
   ah(async (req, res) => {
     const userId = req.user!.id;
     const body = ChatSchema.parse(req.body ?? {});
@@ -143,10 +156,87 @@ todayRouter.post(
     reply = result.reply;
 
     if (
+      actions.followUpStage === "missed_items_bulk_remove" &&
+      actions.missedItems.length > 0
+    ) {
+      followUp = buildMissedItemsBulkRemoveFollowUp(
+        actions.missedItems,
+        actions.deferToTomorrow,
+      );
+    } else if (
       actions.followUpStage === "missed_item_remove" &&
       actions.missedItem
     ) {
       followUp = buildMissedItemRemoveFollowUp(actions.missedItem);
+    } else if (
+      actions.followUpStage === "missed_item_reschedule" &&
+      actions.missedItem
+    ) {
+      followUp = buildMissedItemRescheduleFollowUp(actions.missedItem);
+    } else if (!followUp && !actions.triggerPlanning && !actions.planningMode) {
+      const lastAssistant = messages
+        .filter((m) => m.role === "assistant")
+        .pop()?.content;
+
+      const reported = detectMissedItemReport(lastUser);
+      if (reported) {
+        const profile = await getProfile(userId);
+        const tz = profile?.timezone ?? null;
+        const localDate = localDateKey(tz);
+        const scheduleItemIds = await resolveScheduleItemIdsForLabel(
+          userId,
+          reported.label,
+          undefined,
+          localDate,
+          tz,
+        );
+        const item: MissedItemPayload = {
+          label: reported.label,
+          scheduleItemIds,
+        };
+        followUp = buildMissedItemRemoveFollowUp(item);
+      } else {
+        const bulkReport = detectBulkMissedReport(lastUser);
+        if (bulkReport) {
+          const profile = await getProfile(userId);
+          const tz = profile?.timezone ?? null;
+          const localDate = localDateKey(tz);
+          const schedule = await getTodaySchedule(userId, localDate, tz);
+          const { schedulePast } = buildTodayTimeContext(tz, schedule);
+          if (schedulePast.length > 0) {
+            const items: MissedItemPayload[] = schedulePast.map((row) => ({
+              label: row.title,
+              scheduleItemIds: [row.id],
+            }));
+            followUp = buildMissedItemsBulkRemoveFollowUp(
+              items,
+              bulkReport.deferToTomorrow,
+            );
+          }
+        } else if (detectRejectedTimeSlot(lastUser, lastAssistant)) {
+          const label =
+            extractLabelFromTimeProposal(lastAssistant ?? "") ??
+            detectMissedItemReport(lastAssistant ?? "")?.label ??
+            null;
+          if (label) {
+            const profile = await getProfile(userId);
+            const tz = profile?.timezone ?? null;
+            const localDate = localDateKey(tz);
+            const scheduleItemIds = await resolveScheduleItemIdsForLabel(
+              userId,
+              label,
+              undefined,
+              localDate,
+              tz,
+            );
+            const item: MissedItemPayload = { label, scheduleItemIds };
+            followUp = buildMissedItemRescheduleFollowUp(item);
+            reply =
+              reply ||
+              `No problem — want to try ${label} at another time today?`;
+          }
+        }
+      }
     } else if (actions.planningMode || actions.weeklyPlanDay != null) {
       const profile = await getProfile(userId);
       if (profile) {

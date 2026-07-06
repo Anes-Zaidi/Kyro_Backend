@@ -141,3 +141,102 @@ describe("runFollowUpAction missed item", () => {
     expect(result.reply).toContain("leave Italian as is");
   });
 });
+
+describe("runFollowUpAction bulk missed items", () => {
+  const bulkPayload = {
+    items: [
+      { label: "Italian", scheduleItemIds: ["s1"] },
+      { label: "Email", scheduleItemIds: ["s2"] },
+      { label: "Workout", scheduleItemIds: ["s3"] },
+      { label: "Reading", scheduleItemIds: ["s4"] },
+    ],
+    deferToTomorrow: true,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getProfile).mockResolvedValue({
+      timezone: "Europe/Rome",
+    } as Awaited<ReturnType<typeof getProfile>>);
+    vi.mocked(resolveScheduleItemIdsForLabel).mockImplementation(
+      async (_userId, label, ids) => ids ?? [`sched-${label.toLowerCase()}`],
+    );
+    vi.mocked(cancelScheduleItems).mockResolvedValue([] as Awaited<
+      ReturnType<typeof cancelScheduleItems>
+    >);
+  });
+
+  it("cancels all bulk items and mentions tomorrow on yes", async () => {
+    vi.mocked(getTodaySchedule).mockResolvedValue([
+      {
+        id: "upcoming-1",
+        title: "Afternoon review",
+        start_at: "2026-07-05T14:00:00.000Z",
+        end_at: "2026-07-05T15:00:00.000Z",
+        status: "scheduled",
+      },
+    ] as Awaited<ReturnType<typeof getTodaySchedule>>);
+
+    const result = await runFollowUpAction(
+      "user-1",
+      "missed_items_bulk_remove_yes",
+      bulkPayload,
+    );
+
+    expect(cancelScheduleItems).toHaveBeenCalledWith("user-1", [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+    ]);
+    expect(result.reply).toContain("removed 4 blocks");
+    expect(result.reply).toContain("tomorrow's plan");
+    expect(result.planChanged).toBe(true);
+    expect(result.followUp?.id).toBe("replan_remainder");
+  });
+
+  it("keeps all bulk items on no", async () => {
+    const result = await runFollowUpAction(
+      "user-1",
+      "missed_items_bulk_remove_no",
+      bulkPayload,
+    );
+
+    expect(result.reply).toContain("keep those 4 blocks");
+  });
+});
+
+describe("runFollowUpAction replan remainder", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getProfile).mockResolvedValue({
+      timezone: "Europe/Rome",
+    } as Awaited<ReturnType<typeof getProfile>>);
+  });
+
+  it("runs planning on replan_remainder_yes", async () => {
+    vi.mocked(runPlanningForUser).mockResolvedValue({
+      mode: "daily",
+      daysPlanned: 1,
+      summary: "Afternoon reshaped",
+      schedule: [{ id: "s1" }],
+      planning_run: { id: "run-1" },
+    } as Awaited<ReturnType<typeof runPlanningForUser>>);
+
+    const result = await runFollowUpAction("user-1", "replan_remainder_yes");
+
+    expect(runPlanningForUser).toHaveBeenCalledWith("user-1", {
+      immediate: true,
+      trigger: "user_request",
+      scheduleAllDayEventIds: undefined,
+      planningNote:
+        "User cleared missed blocks; replan remaining time today from current local time.",
+    });
+    expect(result.reply).toContain("1 block");
+  });
+
+  it("keeps plan on replan_remainder_no", async () => {
+    const result = await runFollowUpAction("user-1", "replan_remainder_no");
+    expect(result.reply).toContain("keep the rest of today");
+  });
+});

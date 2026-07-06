@@ -79,6 +79,9 @@ export function normalizeApiError(err: unknown): {
     if (status === 409) {
       return { status: 409, error: err.message };
     }
+    if (status === 402 || err.name === "InsufficientCreditsError") {
+      return { status: 402, error: err.message };
+    }
     return { status: 500, error: err.message };
   }
 

@@ -54,46 +54,34 @@ export type Database = {
       }
       brain_dumps: {
         Row: {
-          ai_reasoning: string | null
-          classified_as:
-            | Database["public"]["Enums"]["brain_dump_classification"]
+          classification_error: string | null
+          classification_status:
+            | Database["public"]["Enums"]["brain_dump_classification_status"]
             | null
           created_at: string | null
           id: string
-          linked_entity_id: string | null
-          linked_entity_type:
-            | Database["public"]["Enums"]["linked_entity_type"]
-            | null
           raw_content: string
           updated_at: string | null
           user_id: string
         }
         Insert: {
-          ai_reasoning?: string | null
-          classified_as?:
-            | Database["public"]["Enums"]["brain_dump_classification"]
+          classification_error?: string | null
+          classification_status?:
+            | Database["public"]["Enums"]["brain_dump_classification_status"]
             | null
           created_at?: string | null
           id?: string
-          linked_entity_id?: string | null
-          linked_entity_type?:
-            | Database["public"]["Enums"]["linked_entity_type"]
-            | null
           raw_content: string
           updated_at?: string | null
           user_id: string
         }
         Update: {
-          ai_reasoning?: string | null
-          classified_as?:
-            | Database["public"]["Enums"]["brain_dump_classification"]
+          classification_error?: string | null
+          classification_status?:
+            | Database["public"]["Enums"]["brain_dump_classification_status"]
             | null
           created_at?: string | null
           id?: string
-          linked_entity_id?: string | null
-          linked_entity_type?:
-            | Database["public"]["Enums"]["linked_entity_type"]
-            | null
           raw_content?: string
           updated_at?: string | null
           user_id?: string
@@ -101,6 +89,152 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "brain_dumps_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brain_dump_items: {
+        Row: {
+          action_status: Database["public"]["Enums"]["brain_dump_action_status"]
+          brain_dump_id: string
+          classification: Database["public"]["Enums"]["brain_dump_classification"]
+          content: string
+          created_at: string | null
+          id: string
+          linked_entity_id: string | null
+          linked_entity_type:
+            | Database["public"]["Enums"]["linked_entity_type"]
+            | null
+          reasoning: string | null
+          sort_order: number
+          suggested_goal_id: string | null
+          suggested_title: string | null
+          suggest_reminder_at: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          action_status?: Database["public"]["Enums"]["brain_dump_action_status"]
+          brain_dump_id: string
+          classification: Database["public"]["Enums"]["brain_dump_classification"]
+          content: string
+          created_at?: string | null
+          id?: string
+          linked_entity_id?: string | null
+          linked_entity_type?:
+            | Database["public"]["Enums"]["linked_entity_type"]
+            | null
+          reasoning?: string | null
+          sort_order?: number
+          suggested_goal_id?: string | null
+          suggested_title?: string | null
+          suggest_reminder_at?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          action_status?: Database["public"]["Enums"]["brain_dump_action_status"]
+          brain_dump_id?: string
+          classification?: Database["public"]["Enums"]["brain_dump_classification"]
+          content?: string
+          created_at?: string | null
+          id?: string
+          linked_entity_id?: string | null
+          linked_entity_type?:
+            | Database["public"]["Enums"]["linked_entity_type"]
+            | null
+          reasoning?: string | null
+          sort_order?: number
+          suggested_goal_id?: string | null
+          suggested_title?: string | null
+          suggest_reminder_at?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brain_dump_items_brain_dump_id_fkey"
+            columns: ["brain_dump_id"]
+            isOneToOne: false
+            referencedRelation: "brain_dumps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brain_dump_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ideas: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          life_area_id: string | null
+          promoted_goal_id: string | null
+          source: Database["public"]["Enums"]["idea_source"]
+          source_brain_dump_item_id: string | null
+          status: Database["public"]["Enums"]["idea_status"]
+          title: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          life_area_id?: string | null
+          promoted_goal_id?: string | null
+          source?: Database["public"]["Enums"]["idea_source"]
+          source_brain_dump_item_id?: string | null
+          status?: Database["public"]["Enums"]["idea_status"]
+          title: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          life_area_id?: string | null
+          promoted_goal_id?: string | null
+          source?: Database["public"]["Enums"]["idea_source"]
+          source_brain_dump_item_id?: string | null
+          status?: Database["public"]["Enums"]["idea_status"]
+          title?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ideas_life_area_id_fkey"
+            columns: ["life_area_id"]
+            isOneToOne: false
+            referencedRelation: "life_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_promoted_goal_id_fkey"
+            columns: ["promoted_goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_source_brain_dump_item_id_fkey"
+            columns: ["source_brain_dump_item_id"]
+            isOneToOne: false
+            referencedRelation: "brain_dump_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -580,6 +714,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          ai_credits_period: string | null
+          ai_credits_used: number
           billing_customer_id: string | null
           billing_interval: string | null
           billing_price_id: string | null
@@ -590,6 +726,7 @@ export type Database = {
           created_at: string | null
           first_name: string
           id: string
+          inbox_goal_id: string | null
           last_name: string | null
           locale: string | null
           planning_mode: Database["public"]["Enums"]["planning_horizon"]
@@ -606,6 +743,8 @@ export type Database = {
           weekly_plan_day: number | null
         }
         Insert: {
+          ai_credits_period?: string | null
+          ai_credits_used?: number
           billing_customer_id?: string | null
           billing_interval?: string | null
           billing_price_id?: string | null
@@ -616,6 +755,7 @@ export type Database = {
           created_at?: string | null
           first_name: string
           id: string
+          inbox_goal_id?: string | null
           last_name?: string | null
           locale?: string | null
           planning_mode?: Database["public"]["Enums"]["planning_horizon"]
@@ -632,6 +772,8 @@ export type Database = {
           weekly_plan_day?: number | null
         }
         Update: {
+          ai_credits_period?: string | null
+          ai_credits_used?: number
           billing_customer_id?: string | null
           billing_interval?: string | null
           billing_price_id?: string | null
@@ -642,6 +784,7 @@ export type Database = {
           created_at?: string | null
           first_name?: string
           id?: string
+          inbox_goal_id?: string | null
           last_name?: string | null
           locale?: string | null
           planning_mode?: Database["public"]["Enums"]["planning_horizon"]
@@ -936,7 +1079,15 @@ export type Database = {
         | "reminder"
         | "journal_entry"
         | "memory"
+        | "idea"
         | "none"
+      brain_dump_action_status:
+        | "pending"
+        | "auto_applied"
+        | "confirmed"
+        | "dismissed"
+        | "failed"
+      brain_dump_classification_status: "pending" | "completed" | "failed"
       calendar_event_type:
         | "meeting"
         | "class"
@@ -946,6 +1097,8 @@ export type Database = {
         | "other"
       energy_level: "low" | "medium" | "high"
       goal_status: "active" | "paused" | "completed" | "archived"
+      idea_source: "manual" | "brain_dump"
+      idea_status: "saved" | "exploring" | "archived" | "promoted"
       integration_source:
         | "manual"
         | "google_calendar"
@@ -959,6 +1112,7 @@ export type Database = {
         | "schedule_item"
         | "reminder"
         | "journal_entry"
+        | "idea"
       milestone_status: "pending" | "in_progress" | "completed"
       notification_channel: "email" | "push"
       notification_trigger:
@@ -1139,8 +1293,17 @@ export const Constants = {
         "reminder",
         "journal_entry",
         "memory",
+        "idea",
         "none",
       ],
+      brain_dump_action_status: [
+        "pending",
+        "auto_applied",
+        "confirmed",
+        "dismissed",
+        "failed",
+      ],
+      brain_dump_classification_status: ["pending", "completed", "failed"],
       calendar_event_type: [
         "meeting",
         "class",
@@ -1151,6 +1314,8 @@ export const Constants = {
       ],
       energy_level: ["low", "medium", "high"],
       goal_status: ["active", "paused", "completed", "archived"],
+      idea_source: ["manual", "brain_dump"],
+      idea_status: ["saved", "exploring", "archived", "promoted"],
       integration_source: [
         "manual",
         "google_calendar",
@@ -1165,6 +1330,7 @@ export const Constants = {
         "schedule_item",
         "reminder",
         "journal_entry",
+        "idea",
       ],
       milestone_status: ["pending", "in_progress", "completed"],
       notification_channel: ["email", "push"],

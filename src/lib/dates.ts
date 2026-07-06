@@ -176,3 +176,97 @@ export function subtractMinutesFromTime(hhMm: string, minutes: number): string {
   const nm = total % 60;
   return `${String(nh).padStart(2, "0")}:${String(nm).padStart(2, "0")}`;
 }
+
+export type DayPart = "morning" | "afternoon" | "evening";
+
+export type ScheduleSliceItem = {
+  id: string;
+  title: string;
+  start_at: string;
+  end_at: string;
+  status?: string | null;
+};
+
+/** Human-readable local time, e.g. "12:12 PM". */
+export function formatLocalTimeLabel(
+  timezone: string | null | undefined,
+  date = new Date(),
+): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone ?? "UTC",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+export function localDayPart(
+  timezone: string | null | undefined,
+  date = new Date(),
+): DayPart {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone ?? "UTC",
+      hour: "numeric",
+      hour12: false,
+    }).format(date),
+  );
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
+}
+
+/** Scheduled items whose end time is at or before now. */
+export function partitionScheduleByNow<T extends ScheduleSliceItem>(
+  schedule: T[],
+  nowIso: string,
+): { schedulePast: T[]; scheduleUpcoming: T[] } {
+  const now = new Date(nowIso).getTime();
+  const active = schedule.filter(
+    (item) => !item.status || item.status === "scheduled",
+  );
+  const schedulePast = active.filter(
+    (item) => new Date(item.end_at).getTime() <= now,
+  );
+  const scheduleUpcoming = active.filter(
+    (item) => new Date(item.end_at).getTime() > now,
+  );
+  return { schedulePast, scheduleUpcoming };
+}
+
+export function buildTodayTimeContext(
+  timezone: string | null | undefined,
+  schedule: ScheduleSliceItem[] = [],
+  date = new Date(),
+) {
+  const localDate = localDateKey(timezone, date);
+  const currentLocalTime = localNowIso(timezone);
+  const { schedulePast, scheduleUpcoming } = partitionScheduleByNow(
+    schedule,
+    currentLocalTime,
+  );
+  return {
+    localDate,
+    currentLocalTime,
+    localTimeLabel: formatLocalTimeLabel(timezone, date),
+    dayPart: localDayPart(timezone, date),
+    timezone: timezone ?? "UTC",
+    schedulePast,
+    scheduleUpcoming,
+  };
+}
+
+/** Normalize classifier datetime; date-only strings default to 09:00 local. */
+export function normalizeClassifierDatetime(
+  iso: string | null | undefined,
+  timezone: string | null | undefined,
+): string | null {
+  if (!iso?.trim()) return null;
+  const trimmed = iso.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return localDateTimeIso(timezone, trimmed, "09:00");
+  }
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toISOString();
+}

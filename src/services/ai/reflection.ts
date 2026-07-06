@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { InsufficientCreditsError } from "../credits";
 import { callLlmJson } from "./llm";
 import { REFLECTION_PROMPT } from "../../prompts/reflection";
 import { getTodaySchedule } from "../db/schedule";
@@ -37,9 +38,11 @@ export async function generateReflectionPrompt(
         },
       ],
       ReflectionSchema,
+      { userId, action: "journal_reflection" },
     );
     return result.prompt || FALLBACK_PROMPT;
-  } catch {
+  } catch (err) {
+    if (err instanceof InsufficientCreditsError) throw err;
     return FALLBACK_PROMPT;
   }
 }

@@ -12,6 +12,7 @@ import {
   insertBillingEvent,
 } from "../services/db/billing";
 import { getProfile } from "../services/db/profile";
+import { getCreditStatus } from "../services/credits";
 
 const CheckoutSchema = z.object({
   interval: z.enum(["monthly", "annual"]).default("monthly"),
@@ -130,4 +131,9 @@ export const billingStatusHandler = ah(async (req, res) => {
     billingInterval: profile.billing_interval,
     provider: profile.billing_provider,
   });
+});
+
+export const billingCreditsHandler = ah(async (req, res) => {
+  const credits = await getCreditStatus(req.user!.id);
+  res.json({ credits });
 });

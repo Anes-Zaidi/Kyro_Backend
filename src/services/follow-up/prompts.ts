@@ -68,6 +68,71 @@ export function buildMissedItemRescheduleFollowUp(
   };
 }
 
+function bulkRemovePayload(
+  items: MissedItemPayload[],
+  deferToTomorrow: boolean,
+  replanRemainder = false,
+): Record<string, unknown> {
+  return {
+    items: items.map((item) => missedItemPayload(item)),
+    deferToTomorrow,
+    replanRemainder,
+  };
+}
+
+export function buildMissedItemsBulkRemoveFollowUp(
+  items: MissedItemPayload[],
+  deferToTomorrow = false,
+  replanRemainder = false,
+): FollowUpPrompt {
+  const count = items.length;
+  const deferNote = deferToTomorrow
+    ? " They'll come back in tomorrow's plan."
+    : "";
+  const payload = bulkRemovePayload(items, deferToTomorrow, replanRemainder);
+  return {
+    id: FOLLOW_UP_PROMPT_IDS.MISSED_ITEMS_BULK_REMOVE,
+    question: `Remove ${count} block${count === 1 ? "" : "s"} from today's plan?${deferNote}`,
+    options: [
+      {
+        id: "yes_remove",
+        label: "Yes, clear them",
+        action: "missed_items_bulk_remove_yes",
+        payload,
+      },
+      {
+        id: "no_keep",
+        label: "No, keep them",
+        action: "missed_items_bulk_remove_no",
+        payload,
+      },
+    ],
+    allowFreeText: true,
+    expiresAfterTurns: 1,
+  };
+}
+
+export function buildReplanRemainderFollowUp(): FollowUpPrompt {
+  return {
+    id: FOLLOW_UP_PROMPT_IDS.REPLAN_REMAINDER,
+    question: "Want me to replan the rest of today from now?",
+    options: [
+      {
+        id: "yes_replan",
+        label: "Replan rest of today",
+        action: "replan_remainder_yes",
+      },
+      {
+        id: "no_keep",
+        label: "No, leave as is",
+        action: "replan_remainder_no",
+      },
+    ],
+    allowFreeText: true,
+    expiresAfterTurns: 1,
+  };
+}
+
 export function buildAllDayBlockedFollowUp(events: CalendarEvent[]): FollowUpPrompt {
   const names = formatEventNames(events);
   const keepLabel =

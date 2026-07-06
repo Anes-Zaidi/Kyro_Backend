@@ -3,6 +3,37 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from "../../types/database.types";
+import { cancelScheduleItems } from "./schedule";
+
+export const INBOX_GOAL_TITLE = "Inbox";
+
+export function isInboxGoal(goal: { title: string }) {
+  return goal.title === INBOX_GOAL_TITLE;
+}
+
+/** System goal for unstructured tasks on the board Inbox column. */
+export async function ensureInboxGoal(userId: string) {
+  const { data: existing, error: findError } = await supabaseAdmin
+    .from("goals")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("title", INBOX_GOAL_TITLE)
+    .maybeSingle();
+
+  if (findError) throw findError;
+  if (existing) return existing;
+
+  return createGoal(userId, {
+    title: INBOX_GOAL_TITLE,
+    description: "Quick captures before you sort them into goals.",
+    why: null,
+    priority: 1,
+    target_date: null,
+    life_area_id: null,
+    status: "active",
+    progress: 0,
+  });
+}
 
 /** Goals with their milestones (and each milestone's tasks) joined. */
 export async function getGoals(userId: string) {
@@ -67,4 +98,85 @@ export async function updateGoalProgress(userId: string, goalId: string) {
   const progress = total === 0 ? 0 : Math.round((completed / total) * 100);
 
   return updateGoal(userId, goalId, { progress });
+}
+
+export async function getGoalById(userId: string, goalId: string) {
+  const goals = await getGoals(userId);
+  return goals.find((g) => g.id === goalId) ?? null;
+}
+
+export async function deleteGoal(userId: string, goalId: string) {
+  const goal = await getGoalById(userId, goalId);
+  if (!goal) {
+    throw new Error("Goal not found");
+  }
+  if (isInboxGoal(goal)) {
+    throw new Error("Inbox goal cannot be deleted");
+  }
+
+  const milestoneIds = (goal.milestones ?? []).map((m) => m.id);
+  const taskIds = (goal.milestones ?? []).flatMap(
+    (m) => (m.tasks ?? []).map((t) => t.id),
+  );
+
+  if (taskIds.length > 0) {
+    const { data: scheduleRows, error: scheduleError } = await supabaseAdmin
+      .from("schedule_items")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("status", "scheduled")
+      .in("task_id", taskIds);
+
+    if (scheduleError) throw scheduleError;
+
+    const scheduleIds = (scheduleRows ?? []).map((row) => row.id);
+    if (scheduleIds.length > 0) {
+      await cancelScheduleItems(userId, scheduleIds);
+    }
+
+    const { error: taskDeleteError } = await supabaseAdmin
+      .from("tasks")
+      .delete()
+      .in("id", taskIds);
+
+    if (taskDeleteError) throw taskDeleteError;
+  }
+
+  if (milestoneIds.length > 0) {
+    const { error: milestoneDeleteError } = await supabaseAdmin
+      .from("milestones")
+      .delete()
+      .in("id", milestoneIds);
+
+    if (milestoneDeleteError) throw milestoneDeleteError;
+  }
+
+  await supabaseAdmin
+    .from("brain_dump_items")
+    .update({ suggested_goal_id: null })
+    .eq("suggested_goal_id", goalId);
+
+  await supabaseAdmin
+    .from("ideas")
+    .update({ promoted_goal_id: null })
+    .eq("promoted_goal_id", goalId);
+
+  await supabaseAdmin
+    .from("reminders")
+    .update({ linked_goal_id: null })
+    .eq("linked_goal_id", goalId);
+
+  await supabaseAdmin
+    .from("journal_entries")
+    .update({ linked_goal_id: null })
+    .eq("linked_goal_id", goalId);
+
+  const { error } = await supabaseAdmin
+    .from("goals")
+    .delete()
+    .eq("id", goalId)
+    .eq("user_id", userId);
+
+  if (error) throw error;
+  return { id: goalId };
 }

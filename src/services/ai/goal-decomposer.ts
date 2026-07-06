@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { callLlmJson } from "./llm";
 import { GOAL_DECOMPOSER_PROMPT } from "../../prompts/goal-decomposer";
+import type { DecomposeGoalInput } from "../../schemas/goal-decompose";
+import { formatFollowUpAnswers } from "../../schemas/goal-decompose";
 import { getGoals, updateGoal } from "../db/goals";
 import { getProfile } from "../db/profile";
 import { createMilestone, getMilestones } from "../db/milestones";
@@ -25,12 +27,7 @@ const DecomposeSchema = z.object({
   ),
 });
 
-export type DecomposeAnswers = {
-  target_date?: string | null;
-  weekly_hours?: string | null;
-  obstacle?: string | null;
-  notes?: string | null;
-};
+export type DecomposeAnswers = DecomposeGoalInput;
 
 function isReplaceableOnly(
   milestones: { id: string; title: string }[],
@@ -85,7 +82,14 @@ export async function decomposeGoal(
       target_date: goal.target_date,
       life_area: goal.life_area,
     },
-    answers,
+    baseline_answers: {
+      target_date: answers.target_date,
+      weekly_hours: answers.weekly_hours,
+      obstacle: answers.obstacle,
+      notes: answers.notes,
+    },
+    follow_up_answers: answers.follow_up_answers ?? [],
+    follow_up_summary: formatFollowUpAnswers(answers.follow_up_answers),
     profile: profile
       ? {
           planning_style: profile.planning_style,
@@ -101,6 +105,7 @@ export async function decomposeGoal(
       { role: "user", content: JSON.stringify(context) },
     ],
     DecomposeSchema,
+    { userId, action: "goal_decompose" },
   );
 
   await clearReplaceableMilestones(existing);

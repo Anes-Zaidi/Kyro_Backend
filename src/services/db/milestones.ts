@@ -4,7 +4,9 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from "../../types/database.types";
-import { updateGoalProgress } from "./goals";
+import { ensureInboxGoal, updateGoalProgress } from "./goals";
+
+export const INBOX_MILESTONE_TITLE = "Inbox";
 
 /** Milestones don't carry user_id — ownership is verified via the parent goal. */
 async function assertOwnership(userId: string, milestoneId: string) {
@@ -60,6 +62,21 @@ export async function createMilestone(
 
   if (error) throw error;
   return data;
+}
+
+/** Milestone bucket for the system Inbox goal on the tasks board. */
+export async function ensureInboxMilestone(userId: string) {
+  const goal = await ensureInboxGoal(userId);
+  const milestones = await getMilestones(userId, goal.id);
+  const existing = milestones.find((m) => m.title === INBOX_MILESTONE_TITLE);
+  if (existing) return { goal, milestone: existing };
+
+  const milestone = await createMilestone(userId, goal.id, {
+    title: INBOX_MILESTONE_TITLE,
+    status: "pending",
+    display_order: 0,
+  });
+  return { goal, milestone };
 }
 
 /** Creates a default bucket milestone when a goal has none yet. */

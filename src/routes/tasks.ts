@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/auth";
 import { ah } from "../lib/asyncHandler";
 import { getGoalTasks, createTask, updateTask } from "../services/db/tasks";
+import { ensureInboxMilestone } from "../services/db/milestones";
 import {
   createReminder,
   getAllReminders,
@@ -42,6 +43,8 @@ const UpdateTaskSchema = z
         "cancelled",
       ])
       .optional(),
+    milestone_id: z.string().uuid().optional(),
+    goal_id: z.string().uuid().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field is required",
@@ -58,15 +61,36 @@ const CreateGoalTaskSchema = z.object({
 
 // Unified view: goal-linked tasks + goal-independent reminders.
 tasksRouter.get(
+  "/inbox",
+  ah(async (req, res) => {
+    const inbox = await ensureInboxMilestone(req.user!.id);
+    res.json({
+      inbox: {
+        goal_id: inbox.goal.id,
+        milestone_id: inbox.milestone.id,
+      },
+    });
+  }),
+);
+
+tasksRouter.get(
   "/",
   ah(async (req, res) => {
     const userId = req.user!.id;
     const status = TaskStatusQuerySchema.parse(req.query.status ?? "open");
-    const [goalTasks, reminders] = await Promise.all([
+    const [goalTasks, reminders, inbox] = await Promise.all([
       getGoalTasks(userId, status),
       getAllReminders(userId),
+      ensureInboxMilestone(userId),
     ]);
-    res.json({ goalTasks, reminders });
+    res.json({
+      goalTasks,
+      reminders,
+      inbox: {
+        goal_id: inbox.goal.id,
+        milestone_id: inbox.milestone.id,
+      },
+    });
   }),
 );
 
