@@ -24,6 +24,8 @@ import { notificationsRouter } from "./routes/notifications";
 import { integrationsRouter } from "./routes/integrations";
 import { billingRouter } from "./routes/billing";
 import { billingWebhookHandler } from "./routes/billing-handlers";
+import { toursRouter } from "./routes/tours";
+import { feedbackRouter } from "./routes/feedback";
 import { startScheduler } from "./services/notifications/scheduler";
 import { normalizeApiError } from "./lib/errors";
 import { logError } from "./lib/logger";
@@ -75,6 +77,8 @@ app.use("/api/preferences", preferencesRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/integrations", integrationsRouter);
 app.use("/api/billing", billingRouter);
+app.use("/api/tours", toursRouter);
+app.use("/api/feedback", feedbackRouter);
 
 app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   const { status, error, details } = normalizeApiError(err);

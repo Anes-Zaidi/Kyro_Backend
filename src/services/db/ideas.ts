@@ -4,6 +4,14 @@ import type {
   TablesInsert,
   TablesUpdate,
 } from "../../types/database.types";
+import {
+  assignIdeasToDefaultColumns,
+  ensureIdeaColumns,
+  getIdeaColumns,
+} from "./idea-columns";
+import { createGoal } from "./goals";
+import { createTask } from "./tasks";
+import { getOrCreateInboxGoal } from "../ai/brain-dump-router";
 
 export async function getIdeas(
   userId: string,
@@ -36,6 +44,18 @@ export async function getIdea(userId: string, id: string) {
 
   if (error) throw error;
   return data;
+}
+
+export async function getIdeasBoard(userId: string) {
+  await assignIdeasToDefaultColumns(userId);
+  const [columns, ideas] = await Promise.all([
+    getIdeaColumns(userId),
+    getIdeas(userId, {}),
+  ]);
+  return {
+    columns,
+    ideas: ideas.filter((idea) => idea.status !== "promoted"),
+  };
 }
 
 export async function createIdea(
@@ -71,4 +91,40 @@ export async function updateIdea(
 
 export async function archiveIdea(userId: string, id: string) {
   return updateIdea(userId, id, { status: "archived" });
+}
+
+export async function promoteIdea(
+  userId: string,
+  id: string,
+  opts: { target: "goal" | "task"; goal_id?: string | null },
+) {
+  const idea = await getIdea(userId, id);
+  if (!idea) throw new Error("Idea not found");
+
+  if (opts.target === "goal") {
+    const goal = await createGoal(userId, {
+      title: idea.title,
+      description: idea.description,
+      status: "active",
+      priority: 3,
+      progress: 0,
+      life_area_id: idea.life_area_id,
+    });
+    return updateIdea(userId, id, {
+      status: "promoted",
+      promoted_goal_id: goal.id,
+    });
+  }
+
+  const resolvedGoalId =
+    opts.goal_id ?? (await getOrCreateInboxGoal(userId)).id;
+  const task = await createTask(userId, {
+    goal_id: resolvedGoalId,
+    title: idea.title,
+  });
+
+  return updateIdea(userId, id, {
+    status: "promoted",
+    promoted_task_id: task.id,
+  });
 }

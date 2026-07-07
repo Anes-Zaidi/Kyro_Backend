@@ -63,7 +63,28 @@ Route registration: [`src/index.ts`](src/index.ts)
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `OPENROUTER_API_KEY` | Yes | API key |
-| `OPENROUTER_MODEL` | Yes | Model id (e.g. `gpt-oss-120b`) |
+| `OPENROUTER_MODEL` | Yes | Model id — use `openai/gpt-4o-mini` in production |
+
+### AI credits
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `LAUNCH_FREE_PERIOD` | Launch | `true` → all users get launch allowance; blocks checkout |
+| `AI_CREDITS_LAUNCH_ALLOWANCE` | Launch | Default `100` during launch |
+| `AI_CREDITS_FREE_MONTHLY` | After launch | Default `50` |
+| `AI_CREDITS_PRO_MONTHLY` | After launch | Default `500` |
+
+### Billing (Paddle default)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `BILLING_PROVIDER` | Yes | `paddle` or `stripe` |
+| `BILLING_PRICE_PRO_MONTHLY` | Yes | Early Access monthly `pri_*` ($8.90) |
+| `BILLING_PRICE_PRO_ANNUAL` | Yes | Early Access annual `pri_*` ($78.90) |
+| `PADDLE_API_KEY` | If paddle | Server API |
+| `PADDLE_CLIENT_TOKEN` | If paddle | Passed to frontend checkout session |
+| `PADDLE_WEBHOOK_SECRET` | If paddle | Webhook verification |
+| `PADDLE_ENV` | No | `sandbox` or `production` |
 
 ### Upstash Redis (optional)
 
@@ -71,18 +92,6 @@ Route registration: [`src/index.ts`](src/index.ts)
 |----------|----------|-------------|
 | `UPSTASH_REDIS_REST_URL` | No | Today opening cache |
 | `UPSTASH_REDIS_REST_TOKEN` | No | Degrades gracefully if missing |
-
-### Billing (Paddle default)
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `BILLING_PROVIDER` | Yes | `paddle` or `stripe` |
-| `BILLING_PRICE_PRO_MONTHLY` | Yes | `pri_*` |
-| `BILLING_PRICE_PRO_ANNUAL` | Yes | `pri_*` |
-| `PADDLE_API_KEY` | If paddle | Server API |
-| `PADDLE_CLIENT_TOKEN` | If paddle | Passed to frontend checkout session |
-| `PADDLE_WEBHOOK_SECRET` | If paddle | Webhook verification |
-| `PADDLE_ENV` | No | `sandbox` or `production` |
 
 ### Google Calendar
 

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { getActiveBillingProvider, isBillingConfigured } from "../config/billing";
+import { launchFreePeriod } from "../config/credits";
 import { ah } from "../lib/asyncHandler";
 import { logDebug, logError } from "../lib/logger";
 import {
@@ -73,6 +74,11 @@ export async function billingWebhookHandler(req: Request, res: Response) {
 }
 
 export const billingCheckoutHandler = ah(async (req, res) => {
+  if (launchFreePeriod()) {
+    res.status(403).json({ error: "Billing is not available during launch" });
+    return;
+  }
+
   if (!isBillingConfigured()) {
     res.status(503).json({ error: "Billing is not configured yet" });
     return;
@@ -97,6 +103,11 @@ export const billingCheckoutHandler = ah(async (req, res) => {
 });
 
 export const billingPortalHandler = ah(async (req, res) => {
+  if (launchFreePeriod()) {
+    res.status(403).json({ error: "Billing is not available during launch" });
+    return;
+  }
+
   if (!isBillingConfigured()) {
     res.status(503).json({ error: "Billing is not configured yet" });
     return;

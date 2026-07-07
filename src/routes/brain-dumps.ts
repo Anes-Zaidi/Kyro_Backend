@@ -84,12 +84,25 @@ brainDumpsRouter.post(
 );
 
 const ConfirmSchema = z.object({
-  goal_id: z.string().uuid().optional(),
+  goal_id: z.string().uuid().nullable().optional(),
 });
 
 const PatchItemSchema = z.object({
   content: z.string().min(1).optional(),
   suggested_title: z.string().optional(),
+  classification: z
+    .enum([
+      "goal",
+      "task",
+      "reminder",
+      "journal_entry",
+      "memory",
+      "idea",
+      "none",
+    ])
+    .optional(),
+  suggested_goal_id: z.string().uuid().nullable().optional(),
+  suggest_reminder_at: z.string().nullable().optional(),
 });
 
 brainDumpsRouter.post(
@@ -163,6 +176,11 @@ brainDumpsRouter.patch(
 
     if (item.id.startsWith("legacy-")) {
       res.status(400).json({ error: "Legacy items cannot be edited" });
+      return;
+    }
+
+    if (item.action_status !== "pending") {
+      res.status(400).json({ error: "Only pending items can be edited" });
       return;
     }
 

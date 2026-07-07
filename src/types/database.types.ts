@@ -173,11 +173,13 @@ export type Database = {
       }
       ideas: {
         Row: {
+          column_id: string | null
           created_at: string | null
           description: string | null
           id: string
           life_area_id: string | null
           promoted_goal_id: string | null
+          promoted_task_id: string | null
           source: Database["public"]["Enums"]["idea_source"]
           source_brain_dump_item_id: string | null
           status: Database["public"]["Enums"]["idea_status"]
@@ -186,11 +188,13 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          column_id?: string | null
           created_at?: string | null
           description?: string | null
           id?: string
           life_area_id?: string | null
           promoted_goal_id?: string | null
+          promoted_task_id?: string | null
           source?: Database["public"]["Enums"]["idea_source"]
           source_brain_dump_item_id?: string | null
           status?: Database["public"]["Enums"]["idea_status"]
@@ -199,11 +203,13 @@ export type Database = {
           user_id: string
         }
         Update: {
+          column_id?: string | null
           created_at?: string | null
           description?: string | null
           id?: string
           life_area_id?: string | null
           promoted_goal_id?: string | null
+          promoted_task_id?: string | null
           source?: Database["public"]["Enums"]["idea_source"]
           source_brain_dump_item_id?: string | null
           status?: Database["public"]["Enums"]["idea_status"]
@@ -227,6 +233,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "ideas_promoted_task_id_fkey"
+            columns: ["promoted_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ideas_source_brain_dump_item_id_fkey"
             columns: ["source_brain_dump_item_id"]
             isOneToOne: false
@@ -235,6 +248,48 @@ export type Database = {
           },
           {
             foreignKeyName: "ideas_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_column_id_fkey"
+            columns: ["column_id"]
+            isOneToOne: false
+            referencedRelation: "idea_columns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      idea_columns: {
+        Row: {
+          created_at: string | null
+          display_order: number
+          id: string
+          name: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          name: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          name?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "idea_columns_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -326,6 +381,83 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "daily_agent_outputs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feature_requests: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          status: Database["public"]["Enums"]["feature_request_status"]
+          title: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["feature_request_status"]
+          title: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["feature_request_status"]
+          title?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feature_request_votes: {
+        Row: {
+          created_at: string | null
+          feature_request_id: string
+          id: string
+          user_id: string
+          vote: Database["public"]["Enums"]["feature_vote_value"]
+        }
+        Insert: {
+          created_at?: string | null
+          feature_request_id: string
+          id?: string
+          user_id: string
+          vote: Database["public"]["Enums"]["feature_vote_value"]
+        }
+        Update: {
+          created_at?: string | null
+          feature_request_id?: string
+          id?: string
+          user_id?: string
+          vote?: Database["public"]["Enums"]["feature_vote_value"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_request_votes_feature_request_id_fkey"
+            columns: ["feature_request_id"]
+            isOneToOne: false
+            referencedRelation: "feature_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feature_request_votes_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -705,6 +837,41 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "planning_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_reviews: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          id: string
+          rating: number
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string
+          rating: number
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string
+          rating?: number
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_reviews_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -1096,6 +1263,8 @@ export type Database = {
         | "personal"
         | "other"
       energy_level: "low" | "medium" | "high"
+      feature_request_status: "open" | "reviewing" | "done"
+      feature_vote_value: "up" | "down"
       goal_status: "active" | "paused" | "completed" | "archived"
       idea_source: "manual" | "brain_dump"
       idea_status: "saved" | "exploring" | "archived" | "promoted"

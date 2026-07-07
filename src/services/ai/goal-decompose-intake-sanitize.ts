@@ -49,33 +49,6 @@ export function normalizeGoalDecomposeIntake(
     questions,
   });
 
-  // #region agent log
-  fetch("http://127.0.0.1:7369/ingest/12e774e5-3e8a-47a1-9802-cf9a8287579f", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Debug-Session-Id": "b55f9f",
-    },
-    body: JSON.stringify({
-      sessionId: "b55f9f",
-      runId: "intake-normalize",
-      hypothesisId: "H1-H3",
-      location: "goal-decompose-intake-sanitize.ts:normalizeGoalDecomposeIntake",
-      message: "Normalized goal decompose intake",
-      data: {
-        rawQuestionCount: raw.questions.length,
-        normalizedQuestionCount: normalized.questions.length,
-        defaultedAllowFreeText: raw.questions.filter(
-          (q) => q.allow_free_text == null,
-        ).length,
-        droppedLowOptionQuestions:
-          raw.questions.slice(0, 4).length - questions.length,
-      },
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
-
   return normalized;
 }
 

@@ -2,6 +2,34 @@
 
 Default provider: `BILLING_PROVIDER=paddle`. Stripe uses the same adapter pattern.
 
+## Early Access pricing (v1)
+
+| | Early access (charge now) | Standard (future) |
+|--|---------------------------|-------------------|
+| Monthly | **$8.90** | $14 |
+| Annual | **$78.90** | $120 |
+
+**Paddle setup (manual):**
+
+1. Create product **Kyro Pro — Early Access** in Paddle dashboard
+2. Create prices at **$8.90/month** and **$78.90/year** (14-day trial on price if available)
+3. Set env `BILLING_PRICE_PRO_MONTHLY` and `BILLING_PRICE_PRO_ANNUAL` to the new `pri_*` IDs
+4. Do **not** activate $14/$120 prices until v1.1
+5. Verify sandbox checkout shows $8.90 / $78.90 before going live
+
+**Grandfathering:** monthly Early Access locked 12 months; annual locked 3 years from first paid charge (see Terms).
+
+## AI credits
+
+| Tier | Credits/mo | Env |
+|------|------------|-----|
+| Free | 50 | `AI_CREDITS_FREE_MONTHLY=50` |
+| Pro | 500 | `AI_CREDITS_PRO_MONTHLY=500` |
+
+1 credit = 1 LLM call. Pro uses the same `ai_credits_used` counter as Free; allowance comes from tier.
+
+Backend: [`Backend/src/config/credits.ts`](../../Backend/src/config/credits.ts), [`Backend/src/services/credits.ts`](../../Backend/src/services/credits.ts)
+
 ## Checkout flow
 
 ```mermaid
@@ -57,8 +85,11 @@ Weekly planning requires `subscription_tier === "pro"`. Checked in [`run-plannin
 | Variable | Purpose |
 |----------|---------|
 | `BILLING_PROVIDER` | `paddle` or `stripe` |
-| `BILLING_PRICE_PRO_MONTHLY` | Paddle price ID |
-| `BILLING_PRICE_PRO_ANNUAL` | Paddle price ID |
+| `BILLING_PRICE_PRO_MONTHLY` | Paddle Early Access monthly `pri_*` ($8.90) |
+| `BILLING_PRICE_PRO_ANNUAL` | Paddle Early Access annual `pri_*` ($78.90) |
+| `AI_CREDITS_FREE_MONTHLY` | Free tier allowance (default 50) |
+| `AI_CREDITS_PRO_MONTHLY` | Pro tier allowance (default 500) |
+| `OPENROUTER_MODEL` | Use `openai/gpt-4o-mini` in production |
 | `PADDLE_API_KEY` | Server API |
 | `PADDLE_CLIENT_TOKEN` | Frontend overlay init |
 | `PADDLE_WEBHOOK_SECRET` | Webhook verification |
@@ -70,3 +101,4 @@ Full list: [Backend/README.md](../../Backend/README.md).
 ## Related docs
 
 - [WebApp/kyro/lib/billing/](../../WebApp/kyro/lib/billing/)
+- [WebApp/kyro/lib/pricing.ts](../../WebApp/kyro/lib/pricing.ts)

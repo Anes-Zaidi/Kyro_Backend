@@ -5,12 +5,12 @@ import { createReminder } from "../db/reminders";
 import { upsertPreference } from "../db/preferences";
 import { getProfile, upsertProfile } from "../db/profile";
 import { getTodayEntry, upsertEntry } from "../db/journal";
+import type { Enums, TablesUpdate } from "../../types/database.types";
 import {
   setItemActionStatus,
   updateBrainDumpItem,
   type BrainDumpItemRow,
 } from "../db/brain_dump_items";
-import type { Enums } from "../../types/database.types";
 
 type GoalSummary = { id: string; title: string };
 
@@ -116,7 +116,7 @@ export async function applyBrainDumpItemAuto(
 export async function applyBrainDumpItemConfirm(
   userId: string,
   item: BrainDumpItemRow,
-  opts?: { goal_id?: string },
+  opts?: { goal_id?: string | null },
 ) {
   if (item.action_status !== "pending") {
     throw new Error("Item is not pending confirmation");
@@ -138,10 +138,15 @@ export async function applyBrainDumpItemConfirm(
       });
     }
     case "task": {
-      const resolvedGoalId =
-        opts?.goal_id ??
-        item.suggested_goal_id ??
-        (await getOrCreateInboxGoal(userId)).id;
+      let resolvedGoalId: string;
+      if (opts && opts.goal_id !== undefined) {
+        resolvedGoalId =
+          opts.goal_id ?? (await getOrCreateInboxGoal(userId)).id;
+      } else if (item.suggested_goal_id) {
+        resolvedGoalId = item.suggested_goal_id;
+      } else {
+        resolvedGoalId = (await getOrCreateInboxGoal(userId)).id;
+      }
 
       const task = await createTask(userId, {
         goal_id: resolvedGoalId,
@@ -199,12 +204,27 @@ export async function dismissBrainDumpItem(userId: string, itemId: string) {
 export async function patchBrainDumpItem(
   userId: string,
   itemId: string,
-  patch: { content?: string; suggested_title?: string },
+  patch: {
+    content?: string;
+    suggested_title?: string;
+    classification?: Enums<"brain_dump_classification">;
+    suggested_goal_id?: string | null;
+    suggest_reminder_at?: string | null;
+  },
 ) {
-  const row: { content?: string; suggested_title?: string | null } = {};
+  const row: TablesUpdate<"brain_dump_items"> = {};
   if (patch.content !== undefined) row.content = patch.content;
   if (patch.suggested_title !== undefined) {
     row.suggested_title = patch.suggested_title || null;
+  }
+  if (patch.classification !== undefined) {
+    row.classification = patch.classification;
+  }
+  if (patch.suggested_goal_id !== undefined) {
+    row.suggested_goal_id = patch.suggested_goal_id;
+  }
+  if (patch.suggest_reminder_at !== undefined) {
+    row.suggest_reminder_at = patch.suggest_reminder_at;
   }
   return updateBrainDumpItem(userId, itemId, row);
 }

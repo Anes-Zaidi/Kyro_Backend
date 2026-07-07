@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/auth";
 import { ah } from "../lib/asyncHandler";
 import { isPushConfigured } from "../services/notifications/push";
+import { isEmailConfigured } from "../services/notifications/email";
 import {
   getNotificationPreferences,
   getPushSubscriptions,
@@ -25,7 +26,13 @@ const SubscribeSchema = z.object({
 
 const PreferenceSchema = z.object({
   channel: z.enum(["email", "push"]),
-  trigger_type: z.enum(["reminder", "plan_ready", "deadline", "daily_digest"]),
+  trigger_type: z.enum([
+    "reminder",
+    "plan_ready",
+    "deadline",
+    "daily_digest",
+    "evening_reflection",
+  ]),
   enabled: z.boolean(),
 });
 
@@ -35,6 +42,7 @@ notificationsRouter.get(
   ah(async (_req, res) => {
     res.json({
       push_enabled: isPushConfigured(),
+      email_enabled: isEmailConfigured(),
       vapid_public_key: process.env.VAPID_PUBLIC_KEY ?? null,
     });
   }),

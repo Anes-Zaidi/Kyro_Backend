@@ -1,9 +1,6 @@
 import type { OpenRouterChatResponse } from "../../types/chat";
 import { parseChatResponse } from "../../lib/outputParser";
-import {
-  errorCauseCode,
-  isTransientFetchError,
-} from "../../lib/llm-errors";
+import { isTransientFetchError } from "../../lib/llm-errors";
 import { consumeCredits } from "../credits";
 import type { z } from "zod";
 
@@ -16,12 +13,18 @@ export type LlmCreditContext = {
   userId: string;
   action: string;
   cost?: number;
+  /** Shown on schema/JSON retry — be specific about required keys */
+  schemaRetryHint?: string;
 };
 
 export { isLlmParseError, isTransientFetchError } from "../../lib/llm-errors";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function defaultSchemaRetryHint(): string {
+  return "Your previous response was not valid JSON. Return ONLY a valid JSON object matching the schema described in the system prompt. No markdown, no prose, no analysis or reasoning fields.";
 }
 
 async function fetchOpenRouterJson(
@@ -48,6 +51,7 @@ async function fetchOpenRouterJson(
         body: JSON.stringify({
           model,
           messages,
+          temperature: 0.2,
           response_format: { type: "json_object" },
         }),
       });
@@ -58,53 +62,10 @@ async function fetchOpenRouterJson(
         throw new Error(data.error?.message ?? "OpenRouter request failed");
       }
 
-      // #region agent log
-      fetch("http://127.0.0.1:7369/ingest/12e774e5-3e8a-47a1-9802-cf9a8287579f", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Debug-Session-Id": "b55f9f",
-        },
-        body: JSON.stringify({
-          sessionId: "b55f9f",
-          runId: "llm-fetch",
-          hypothesisId: "NET-RETRY",
-          location: "llm.ts:fetchOpenRouterJson",
-          message: "OpenRouter fetch succeeded",
-          data: { attempt, messageCount: messages.length },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-      // #endregion
-
       return data.choices?.[0]?.message?.content ?? "";
     } catch (err) {
       lastErr = err;
       const transient = isTransientFetchError(err);
-      // #region agent log
-      fetch("http://127.0.0.1:7369/ingest/12e774e5-3e8a-47a1-9802-cf9a8287579f", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Debug-Session-Id": "b55f9f",
-        },
-        body: JSON.stringify({
-          sessionId: "b55f9f",
-          runId: "llm-fetch",
-          hypothesisId: "NET-RETRY",
-          location: "llm.ts:fetchOpenRouterJson",
-          message: transient ? "OpenRouter transient fetch failure" : "OpenRouter fetch failed",
-          data: {
-            attempt,
-            transient,
-            error: err instanceof Error ? err.message : String(err),
-            causeCode: errorCauseCode(err),
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-      // #endregion
-
       if (!transient || attempt === OPENROUTER_FETCH_ATTEMPTS) {
         throw err;
       }
@@ -144,14 +105,11 @@ export async function callLlmJson<T>(
       action: credit?.action ?? null,
       error: firstErr instanceof Error ? firstErr.message : String(firstErr),
     });
+    const retryHint = credit?.schemaRetryHint ?? defaultSchemaRetryHint();
     const retryRaw = await fetchOpenRouterJson([
       ...messages,
       { role: "assistant", content: raw },
-      {
-        role: "user",
-        content:
-          "Your previous response was not valid JSON. Return ONLY a valid JSON object matching the schema described in the system prompt. No markdown, no prose.",
-      },
+      { role: "user", content: retryHint },
     ]);
     try {
       const parsed = parseChatResponse(retryRaw, schema, {

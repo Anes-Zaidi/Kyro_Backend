@@ -8,18 +8,24 @@ Use this before opening public signup.
 - [ ] `APP_URL`, `CORS_ORIGIN`, `GOOGLE_REDIRECT_URI` set for production domains
 - [ ] Supabase auth redirect URLs include production frontend URL
 - [ ] Google OAuth consent screen authorized domains updated
-- [ ] `AI_CREDITS_FREE_MONTHLY=50` on Railway
+- [ ] `LAUNCH_FREE_PERIOD=true` on Railway
+- [ ] `AI_CREDITS_LAUNCH_ALLOWANCE=100` on Railway
+- [ ] `NEXT_PUBLIC_LAUNCH_FREE_PERIOD=true` on Vercel
+- [ ] `AI_CREDITS_FREE_MONTHLY=50` on Railway (used when launch ends)
+- [ ] `AI_CREDITS_PRO_MONTHLY=500` on Railway (used when launch ends)
+- [ ] `OPENROUTER_MODEL=openai/gpt-4o-mini` on Railway
 - [ ] Migration `20260704140000_ai_credits.sql` applied on prod Supabase
-- [ ] `PADDLE_ENV=sandbox` (or `production` when ready) + webhook URL on Railway
+- [ ] `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `APP_URL` set on Railway (reminder emails)
+- [ ] Resend domain verified; reminder email smoke test passes (due in ~2 min → inbox)
 
 ## Abuse controls
 
 ### AI credits (primary)
 
-- [ ] Free user: credits decrement on Today chat / plan / reflection
-- [ ] Settings → AI credits shows used / remaining
-- [ ] Credits at 0 → **402** with clear message (not generic 500)
-- [ ] Pro sandbox: unlimited credits after Paddle webhook tier update
+- [ ] All users: **100 credits/mo** during launch (`LAUNCH_FREE_PERIOD`)
+- [ ] Settings → AI credits shows used / remaining (100 allowance)
+- [ ] Credits at 0 → **402** with reset message (no upgrade pitch)
+- [ ] `POST /api/billing/checkout` → **403** during launch
 
 ### Rate limits (burst safety net)
 
@@ -46,7 +52,26 @@ Env overrides (optional tuning without code changes):
 
 ## Core product loop
 
-- [ ] Sign up → onboarding → Today
+Use the [feature shipping checklist](../../docs/shipping/feature-checklist.md) for every user-facing change.
+
+**V1 loop (brain dump focus):**
+
+- [ ] Sign up → **11-step conversion onboarding** → `/today?welcome=1&tab=brain-dump`
+- [ ] Onboarding step 7: real brain dump classify (1 credit)
+- [ ] Onboarding: no plan picker / checkout during launch
+- [ ] Guided tour: all 5 steps advance (typewriter demo → review → follow-up chips → tabs)
+- [ ] Tour demo confirm → item visible in Tasks, Ideas, Goals, or Reminders
+- [ ] Tasks tour: demo inbox tasks + Reminders tab (email when due)
+- [ ] Goals tour: demo goal breakdown with follow-up chips → real milestones
+- [ ] Classification failure → retry button works
+- [ ] Confirm/dismiss API failure → inline error on row
+
+**Deferred to v1.1 (keep hidden in UI):**
+
+- Plan & schedule tab, Calendar nav, initial `triggerPlan("initial")` on onboarding
+
+**v1.1+ (when re-enabled):**
+
 - [ ] Plan day → schedule appears + optional Google export
 - [ ] Missed-item chips: remove / reschedule flow
 - [ ] Calendar edits sync to Google when connected
@@ -56,9 +81,11 @@ Env overrides (optional tuning without code changes):
 
 - [ ] Privacy Policy at `/privacy`
 - [ ] Terms at `/terms`
+- [ ] Refund policy at `/refunds`
 - [ ] Links on signup form, landing footer, Settings → Help
-- [ ] Onboarding Pro → Paddle sandbox checkout + sandbox badge visible
-- [ ] Paddle webhook updates `subscription_tier` to `pro`
+- [ ] Pricing at `/pricing` shows **Free during launch** (no dollar amounts)
+- [ ] Landing: no pricing section; header has no Pricing anchor
+- [ ] Paddle checkout QA **deferred** until `LAUNCH_FREE_PERIOD=false`
 
 ## CI
 

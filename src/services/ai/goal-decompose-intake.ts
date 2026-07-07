@@ -1,10 +1,9 @@
 import { callLlmJson } from "./llm";
 import {
-  errorCauseCode,
   isLlmParseError,
   isTransientFetchError,
 } from "../../lib/llm-errors";
-import { GOAL_DECOMPOSER_INTAKE_PROMPT } from "../../prompts/goal-decomposer-intake";
+import { GOAL_DECOMPOSER_INTAKE_PROMPT, GOAL_DECOMPOSER_INTAKE_RETRY_HINT } from "../../prompts/goal-decomposer-intake";
 import { getGoals } from "../db/goals";
 import { getProfile } from "../db/profile";
 import {
@@ -77,37 +76,20 @@ export async function generateGoalDecomposeQuestions(
     return await callLlmJson(
       [
         { role: "system", content: GOAL_DECOMPOSER_INTAKE_PROMPT },
-        { role: "user", content: JSON.stringify(context) },
+        {
+          role: "user",
+          content: `${JSON.stringify(context)}\n\nReturn JSON with only "intro" and "questions" keys.`,
+        },
       ],
       GoalDecomposeIntakeLlmSchema,
-      { userId, action: "goal_decompose_intake" },
+      {
+        userId,
+        action: "goal_decompose_intake",
+        schemaRetryHint: GOAL_DECOMPOSER_INTAKE_RETRY_HINT,
+      },
     );
   } catch (err) {
     const useFallback = isLlmParseError(err);
-    // #region agent log
-    fetch("http://127.0.0.1:7369/ingest/12e774e5-3e8a-47a1-9802-cf9a8287579f", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Debug-Session-Id": "b55f9f",
-      },
-      body: JSON.stringify({
-        sessionId: "b55f9f",
-        runId: "intake-fallback",
-        hypothesisId: "NET-vs-PARSE",
-        location: "goal-decompose-intake.ts:generateGoalDecomposeQuestions",
-        message: useFallback
-          ? "Intake parse failed, using fallback"
-          : "Intake LLM network error, rethrowing",
-        data: {
-          error: err instanceof Error ? err.message : String(err),
-          useFallback,
-          causeCode: errorCauseCode(err),
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-    // #endregion
 
     if (!useFallback) {
       if (isTransientFetchError(err)) {

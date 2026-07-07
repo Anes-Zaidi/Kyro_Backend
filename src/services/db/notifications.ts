@@ -10,6 +10,7 @@ const TRIGGERS: Enums<"notification_trigger">[] = [
   "plan_ready",
   "deadline",
   "daily_digest",
+  "evening_reflection",
 ];
 
 /**

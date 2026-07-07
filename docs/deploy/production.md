@@ -24,7 +24,11 @@
 | `GOOGLE_REDIRECT_URI` | Yes | `https://<backend>/api/integrations/google/callback` |
 | `PADDLE_API_KEY` / `PADDLE_CLIENT_TOKEN` / `PADDLE_WEBHOOK_SECRET` | Yes | Billing |
 | `PADDLE_ENV` | Yes | `sandbox` at launch |
-| `AI_CREDITS_FREE_MONTHLY` | Yes | Default `50` |
+| `LAUNCH_FREE_PERIOD` | Yes (launch) | Set `true` — 100 credits for all, blocks checkout |
+| `AI_CREDITS_LAUNCH_ALLOWANCE` | Yes (launch) | Default `100` |
+| `AI_CREDITS_FREE_MONTHLY` | After launch | Default `50` |
+| `AI_CREDITS_PRO_MONTHLY` | After launch | Default `500` |
+| `OPENROUTER_MODEL` | Yes | `openai/gpt-4o-mini` in production |
 | `RATE_LIMIT_*` | No | See launch checklist |
 
 ### Vercel (Frontend)
@@ -35,6 +39,7 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Anon key (public) |
 | `NEXT_PUBLIC_PADDLE_ENV` | No | `sandbox` shows sandbox billing badge |
+| `NEXT_PUBLIC_LAUNCH_FREE_PERIOD` | Yes (launch) | Set `true` to hide billing UI |
 
 ### Supabase
 

@@ -59,20 +59,27 @@ async function processDueReminders() {
   if (!data || data.length === 0) return;
 
   for (const reminder of data) {
-    const { error: updateErr } = await supabaseAdmin
-      .from("reminders")
-      .update({ status: "completed", updated_at: new Date().toISOString() })
-      .eq("id", reminder.id)
-      .eq("status", "pending");
+    try {
+      await deliverNotification(reminder.user_id, "reminder", {
+        title: reminder.content,
+      });
 
-    if (updateErr) {
-      console.error("[scheduler] failed to lock reminder", reminder.id, updateErr);
-      continue;
+      const { error: updateErr } = await supabaseAdmin
+        .from("reminders")
+        .update({ status: "completed", updated_at: new Date().toISOString() })
+        .eq("id", reminder.id)
+        .eq("status", "pending");
+
+      if (updateErr) {
+        console.error(
+          "[scheduler] failed to mark reminder completed",
+          reminder.id,
+          updateErr,
+        );
+      }
+    } catch (err) {
+      console.error("[scheduler] reminder delivery failed", reminder.id, err);
     }
-
-    await deliverNotification(reminder.user_id, "reminder", {
-      title: reminder.content,
-    });
   }
 }
 

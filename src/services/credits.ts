@@ -1,8 +1,9 @@
 import { localDateKey } from "../lib/dates";
 import {
   CREDIT_COST_PER_LLM,
-  freeMonthlyAllowance,
-  isProUnlimited,
+  isActivePro,
+  launchFreePeriod,
+  monthlyCreditAllowance,
 } from "../config/credits";
 import { getProfile, upsertProfile } from "./db/profile";
 
@@ -12,9 +13,14 @@ export class InsufficientCreditsError extends Error {
   constructor(
     public remaining: number,
     public allowance: number,
+    public isPro: boolean,
   ) {
     super(
-      `You've used all ${allowance} AI credits for this month. Upgrade to Pro for unlimited AI.`,
+      launchFreePeriod()
+        ? `You've used all ${allowance} AI credits for this month. They reset at the start of next month.`
+        : isPro
+          ? `You've used all ${allowance} Pro AI credits for this month.`
+          : `You've used all ${allowance} AI credits for this month. Upgrade to Pro for 500 credits per month.`,
     );
     this.name = "InsufficientCreditsError";
   }
@@ -55,17 +61,20 @@ async function ensureCurrentPeriod(userId: string) {
 
 export async function getCreditStatus(userId: string) {
   const profile = await ensureCurrentPeriod(userId);
-  const unlimited = isProUnlimited(
+  const launch = launchFreePeriod();
+  const pro = isActivePro(
     profile.subscription_tier,
     profile.subscription_status,
   );
-  const allowance = unlimited ? null : freeMonthlyAllowance();
+  const allowance = monthlyCreditAllowance(
+    profile.subscription_tier,
+    profile.subscription_status,
+  );
   const used = profile.ai_credits_used ?? 0;
-  const remaining =
-    allowance == null ? null : Math.max(0, allowance - used);
+  const remaining = Math.max(0, allowance - used);
 
   return {
-    unlimited,
+    tier: launch ? ("launch" as const) : pro ? ("pro" as const) : ("free" as const),
     allowance,
     used,
     remaining,
@@ -81,19 +90,23 @@ export async function consumeCredits(
   cost = CREDIT_COST_PER_LLM,
 ) {
   const profile = await ensureCurrentPeriod(userId);
-
-  if (
-    isProUnlimited(profile.subscription_tier, profile.subscription_status)
-  ) {
-    return getCreditStatus(userId);
-  }
-
-  const allowance = freeMonthlyAllowance();
+  const pro = isActivePro(
+    profile.subscription_tier,
+    profile.subscription_status,
+  );
+  const allowance = monthlyCreditAllowance(
+    profile.subscription_tier,
+    profile.subscription_status,
+  );
   const used = profile.ai_credits_used ?? 0;
   const remaining = allowance - used;
 
   if (remaining < cost) {
-    throw new InsufficientCreditsError(Math.max(0, remaining), allowance);
+    throw new InsufficientCreditsError(
+      Math.max(0, remaining),
+      allowance,
+      pro,
+    );
   }
 
   await upsertProfile(userId, {

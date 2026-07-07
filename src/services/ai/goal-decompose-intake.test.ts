@@ -77,7 +77,10 @@ describe("generateGoalDecomposeQuestions", () => {
     expect(callLlmJson).toHaveBeenCalledWith(
       expect.any(Array),
       expect.anything(),
-      { userId: "user-1", action: "goal_decompose_intake" },
+      expect.objectContaining({
+        userId: "user-1",
+        action: "goal_decompose_intake",
+      }),
     );
   });
 
