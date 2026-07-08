@@ -167,12 +167,14 @@ describe("runFollowUpAction bulk missed items", () => {
   });
 
   it("cancels all bulk items and mentions tomorrow on yes", async () => {
+    const startAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    const endAt = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
     vi.mocked(getTodaySchedule).mockResolvedValue([
       {
         id: "upcoming-1",
         title: "Afternoon review",
-        start_at: "2026-07-05T14:00:00.000Z",
-        end_at: "2026-07-05T15:00:00.000Z",
+        start_at: startAt,
+        end_at: endAt,
         status: "scheduled",
       },
     ] as Awaited<ReturnType<typeof getTodaySchedule>>);
