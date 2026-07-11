@@ -30,6 +30,7 @@ import { runFollowUpAction } from "../services/follow-up/handlers";
 import {
   hasHealthyConnection,
   importEvents,
+  refreshCalendarIfStale,
 } from "../services/integrations/google-calendar";
 import {
   allDayBlockedReply,
@@ -41,6 +42,11 @@ import {
 } from "../services/follow-up/prompts";
 import type { FollowUpPrompt, MissedItemPayload } from "../lib/follow-up";
 import { findFollowUpAction } from "../lib/follow-up";
+import { partsFromLegacy, type ChatPart } from "../lib/chat-parts";
+import { looksLikeUnload, isAmbiguousChatIntent } from "../lib/unload-intent";
+import { createAndClassifyBrainDump } from "../services/ai/brain-dump-intake";
+import { resolveChatIntent } from "../services/ai/chat-intent";
+import { trackServerEvent } from "../services/analytics/posthog";
 
 export const todayRouter = Router();
 todayRouter.use(requireAuth);
@@ -52,6 +58,12 @@ todayRouter.get(
     const profile = await getProfile(userId);
     const tz = profile?.timezone ?? null;
     const localDate = localDateKey(tz);
+
+    // Best-effort Google import when stale — do not block Today payload
+    void refreshCalendarIfStale(userId).catch((err) =>
+      console.error("[today] calendar refresh failed:", err),
+    );
+
     const [schedule, priorities, preferences] = await Promise.all([
       getTodaySchedule(userId, localDate, tz),
       getTodayTasks(userId, localDate, tz),
@@ -85,6 +97,7 @@ const ChatSchema = z.object({
       payload: z.record(z.string(), z.unknown()).optional(),
     })
     .optional(),
+  intentHint: z.enum(["unload", "plan", "auto"]).optional(),
 });
 
 function scheduleCountFromPlanning(planning: unknown): number {
@@ -133,6 +146,7 @@ todayRouter.post(
         planChanged = handled.planChanged;
         res.json({
           reply,
+          parts: partsFromLegacy({ reply, followUp: followUp ?? null }),
           planning,
           planningError,
           scheduleCount,
@@ -143,14 +157,101 @@ todayRouter.post(
       }
     }
 
+    const lastUser =
+      messages.filter((m) => m.role === "user").pop()?.content ?? "";
+
+    // Resolve chat intent: hint → heuristic → ambiguous LLM → companion
+    const intentHint = body.intentHint ?? "auto";
+    let intentResolved: "unload" | "companion" | "plan" = "companion";
+    let intentVia: "hint" | "heuristic" | "llm" | "fallback" = "heuristic";
+    let ambiguous = false;
+
+    if (intentHint === "unload") {
+      intentResolved = "unload";
+      intentVia = "hint";
+    } else if (intentHint === "plan") {
+      intentResolved = "plan";
+      intentVia = "hint";
+    } else if (looksLikeUnload(lastUser)) {
+      intentResolved = "unload";
+      intentVia = "heuristic";
+    } else if (isAmbiguousChatIntent(lastUser)) {
+      ambiguous = true;
+      const resolved = await resolveChatIntent(userId, lastUser);
+      intentVia = resolved.confidence > 0 ? "llm" : "fallback";
+      if (resolved.intent === "capture") intentResolved = "unload";
+      else if (resolved.intent === "plan") intentResolved = "plan";
+      else intentResolved = "companion";
+    } else {
+      intentResolved = "companion";
+      intentVia = "heuristic";
+    }
+
+    trackServerEvent(userId, "server_chat_intent", {
+      intent: intentResolved,
+      via: intentVia,
+      ambiguous,
+    });
+
+    const isUnload = intentResolved === "unload";
+
+    if (isUnload) {
+      const unload = await createAndClassifyBrainDump(userId, lastUser);
+      const parts: ChatPart[] = [];
+      let unloadReply: string;
+
+      trackServerEvent(userId, "server_unload_classified", {
+        item_count: unload.pendingItemIds?.length ?? 0,
+        status: unload.status,
+      });
+
+      if (unload.status === "failed") {
+        unloadReply =
+          "I couldn't sort that just now — mind trying again in a moment?";
+        parts.push({ type: "text", content: unloadReply });
+        parts.push({
+          type: "status",
+          kind: "error",
+          message: "Sorting failed.",
+        });
+      } else if (
+        unload.status === "completed" &&
+        unload.pendingItemIds.length === 0
+      ) {
+        unloadReply =
+          "All sorted — nothing needs your confirmation right now.";
+        parts.push({ type: "text", content: unloadReply });
+      } else {
+        unloadReply =
+          unload.status === "pending"
+            ? "Got it — I'm sorting that now. The pieces will show up here in a moment."
+            : "Got it — here's what I picked out. Confirm what looks right.";
+        parts.push({ type: "text", content: unloadReply });
+        parts.push({
+          type: "brain_dump_items",
+          brainDumpId: unload.brainDumpId,
+          itemIds: unload.pendingItemIds,
+        });
+      }
+
+      res.json({
+        reply: unloadReply,
+        parts,
+        brainDumpId: unload.brainDumpId,
+        intentResolved,
+        intentVia,
+      });
+      return;
+    }
+
     const result = await chatTodayCompanion(userId, messages);
 
-    const lastUser = messages.filter((m) => m.role === "user").pop()?.content ?? "";
     const actions = {
       ...result.actions,
       triggerPlanning:
         (result.actions?.triggerPlanning ?? false) ||
-        detectImmediatePlanIntent(lastUser),
+        detectImmediatePlanIntent(lastUser) ||
+        intentResolved === "plan",
     };
 
     reply = result.reply;
@@ -299,11 +400,14 @@ todayRouter.post(
 
     res.json({
       reply,
+      parts: partsFromLegacy({ reply, followUp: followUp ?? null }),
       planning,
       planningError,
       scheduleCount,
       followUp: followUp ?? null,
       planChanged,
+      intentResolved,
+      intentVia,
     });
   }),
 );

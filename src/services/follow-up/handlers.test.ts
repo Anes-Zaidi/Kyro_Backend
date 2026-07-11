@@ -242,3 +242,55 @@ describe("runFollowUpAction replan remainder", () => {
     expect(result.reply).toContain("keep the rest of today");
   });
 });
+
+describe("runFollowUpAction plan after unload", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getProfile).mockResolvedValue({
+      timezone: "Europe/Rome",
+    } as Awaited<ReturnType<typeof getProfile>>);
+  });
+
+  it("runs planning on plan_after_unload_yes", async () => {
+    vi.mocked(getDayEvents).mockResolvedValue([]);
+    vi.mocked(runPlanningForUser).mockResolvedValue({
+      mode: "daily",
+      daysPlanned: 1,
+      summary: "Light afternoon",
+      schedule: [{ id: "s1" }],
+      planning_run: { id: "run-1" },
+    } as Awaited<ReturnType<typeof runPlanningForUser>>);
+
+    const result = await runFollowUpAction("user-1", "plan_after_unload_yes");
+
+    expect(runPlanningForUser).toHaveBeenCalledWith("user-1", {
+      immediate: true,
+      trigger: "user_request",
+      scheduleAllDayEventIds: undefined,
+      planningNote: "User confirmed unload items; plan today around them.",
+    });
+    expect(result.reply).toContain("1 block");
+  });
+
+  it("blocks planning and offers all-day follow-up when all-day events exist", async () => {
+    vi.mocked(getDayEvents).mockResolvedValue([
+      {
+        id: "evt-all-day",
+        title: "Offsite",
+        is_all_day: true,
+        start_at: "2026-07-04T12:00:00.000Z",
+        end_at: "2026-07-04T12:00:00.000Z",
+      },
+    ] as Awaited<ReturnType<typeof getDayEvents>>);
+
+    const result = await runFollowUpAction("user-1", "plan_after_unload_yes");
+
+    expect(runPlanningForUser).not.toHaveBeenCalled();
+    expect(result.followUp?.id).toBe("all_day_blocks_planning");
+  });
+
+  it("keeps plan on plan_after_unload_no", async () => {
+    const result = await runFollowUpAction("user-1", "plan_after_unload_no");
+    expect(result.reply).toContain("leave today's plan as is");
+  });
+});

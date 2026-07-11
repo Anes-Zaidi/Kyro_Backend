@@ -32,6 +32,7 @@ export const FOLLOW_UP_PROMPT_IDS = {
   MISSED_ITEM_RESCHEDULE: "missed_item_reschedule",
   MISSED_ITEMS_BULK_REMOVE: "missed_items_bulk_remove",
   REPLAN_REMAINDER: "replan_remainder",
+  PLAN_AFTER_UNLOAD: "plan_after_unload",
 } as const;
 
 export function findFollowUpAction(
@@ -62,6 +63,10 @@ export function findFollowUpAction(
     [FOLLOW_UP_PROMPT_IDS.REPLAN_REMAINDER]: {
       yes_replan: "replan_remainder_yes",
       no_keep: "replan_remainder_no",
+    },
+    [FOLLOW_UP_PROMPT_IDS.PLAN_AFTER_UNLOAD]: {
+      yes_plan: "plan_after_unload_yes",
+      not_yet: "plan_after_unload_no",
     },
   };
   return map[promptId]?.[optionId] ?? null;

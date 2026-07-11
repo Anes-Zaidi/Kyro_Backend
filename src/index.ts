@@ -26,6 +26,7 @@ import { billingRouter } from "./routes/billing";
 import { billingWebhookHandler } from "./routes/billing-handlers";
 import { toursRouter } from "./routes/tours";
 import { feedbackRouter } from "./routes/feedback";
+import { dictationRouter } from "./routes/dictation";
 import { startScheduler } from "./services/notifications/scheduler";
 import { normalizeApiError } from "./lib/errors";
 import { logError } from "./lib/logger";
@@ -79,6 +80,7 @@ app.use("/api/integrations", integrationsRouter);
 app.use("/api/billing", billingRouter);
 app.use("/api/tours", toursRouter);
 app.use("/api/feedback", feedbackRouter);
+app.use("/api/dictation", dictationRouter);
 
 app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   const { status, error, details } = normalizeApiError(err);

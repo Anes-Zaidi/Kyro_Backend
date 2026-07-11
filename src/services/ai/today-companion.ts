@@ -5,15 +5,35 @@ import { TODAY_COMPANION_PROMPT, TODAY_OPENING_PROMPT } from "../../prompts/toda
 import { getProfile } from "../db/profile";
 import { getTodaySchedule } from "../db/schedule";
 import { getTodayTasks } from "../db/tasks";
-import { getActivePreferences } from "../db/preferences";
+import { getActivePreferences, upsertPreference } from "../db/preferences";
 import { getAgentOutput, upsertAgentOutput } from "../db/agent_outputs";
 import { buildTodayTimeContext, localDateKey, localDayPart, type DayPart } from "../../lib/dates";
 import { detectImmediatePlanIntent } from "../../lib/plan-intent";
 import type { MissedItemPayload } from "../../lib/follow-up";
+import type { Enums } from "../../types/database.types";
 import {
   getTodayOpeningCached,
   setTodayOpeningCached,
 } from "../cache/ephemeral-messages";
+
+const PreferenceCategorySchema = z.enum([
+  "timing",
+  "energy",
+  "pacing",
+  "communication_style",
+  "goal_approach",
+  "other",
+]);
+
+const LearnPreferencesSchema = z
+  .array(
+    z.object({
+      category: PreferenceCategorySchema,
+      insight: z.string().min(3).max(240),
+    }),
+  )
+  .optional()
+  .default([]);
 
 const MissedItemSchema = z
   .object({
@@ -51,7 +71,7 @@ const ChatActionSchema = z.object({
   actions: z
     .object({
       triggerPlanning: z.boolean().optional().default(false),
-      planningMode: z.enum(["daily", "weekly"]).nullable().optional().default(null),
+      planningMode: z.enum(["daily", "weekly", "biweekly"]).nullable().optional().default(null),
       weeklyPlanDay: z.number().int().min(0).max(6).nullable().optional().default(null),
       planningNote: z.string().nullable().optional().default(null),
       followUpStage: FollowUpStageSchema,
@@ -59,6 +79,7 @@ const ChatActionSchema = z.object({
       missedItems: MissedItemsSchema,
       deferToTomorrow: z.boolean().optional().default(false),
       replanRemainder: z.boolean().optional().default(false),
+      learnPreferences: LearnPreferencesSchema,
     })
     .optional()
     .default({
@@ -71,6 +92,7 @@ const ChatActionSchema = z.object({
       missedItems: [],
       deferToTomorrow: false,
       replanRemainder: false,
+      learnPreferences: [],
     }),
 });
 
@@ -78,9 +100,14 @@ const OpeningSchema = z.object({ message: z.string() });
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
+export type LearnedPreferenceDraft = {
+  category: Enums<"preference_category">;
+  insight: string;
+};
+
 export type CompanionActions = {
   triggerPlanning: boolean;
-  planningMode: "daily" | "weekly" | null;
+  planningMode: "daily" | "weekly" | "biweekly" | null;
   weeklyPlanDay: number | null;
   planningNote: string | null;
   followUpStage:
@@ -92,7 +119,10 @@ export type CompanionActions = {
   missedItems: MissedItemPayload[];
   deferToTomorrow: boolean;
   replanRemainder: boolean;
+  learnPreferences: LearnedPreferenceDraft[];
 };
+
+const MAX_LEARN_PREFERENCES_PER_TURN = 3;
 
 function lastUserMessage(messages: ChatMessage[]): string {
   return messages.filter((m) => m.role === "user").pop()?.content ?? "";
@@ -121,6 +151,42 @@ function normalizeMissedItems(
     }));
 }
 
+function normalizeLearnPreferences(
+  items: z.infer<typeof LearnPreferencesSchema>,
+): LearnedPreferenceDraft[] {
+  const seen = new Set<string>();
+  const out: LearnedPreferenceDraft[] = [];
+  for (const item of items ?? []) {
+    const insight = item.insight.trim();
+    if (insight.length < 3) continue;
+    const key = `${item.category}:${insight.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ category: item.category, insight });
+    if (out.length >= MAX_LEARN_PREFERENCES_PER_TURN) break;
+  }
+  return out;
+}
+
+async function persistLearnedPreferences(
+  userId: string,
+  drafts: LearnedPreferenceDraft[],
+) {
+  for (const draft of drafts) {
+    try {
+      await upsertPreference(userId, {
+        category: draft.category,
+        insight: draft.insight,
+        source: "conversation",
+        confidence: 0.7,
+        source_event_id: null,
+      });
+    } catch (err) {
+      console.error("[today-companion] learnPreferences upsert failed:", err);
+    }
+  }
+}
+
 function mergePlanIntent(
   actions: z.infer<typeof ChatActionSchema>["actions"],
   lastUser: string,
@@ -144,6 +210,7 @@ function mergePlanIntent(
     missedItems: normalizeMissedItems(actions?.missedItems),
     deferToTomorrow: actions?.deferToTomorrow ?? false,
     replanRemainder: actions?.replanRemainder ?? false,
+    learnPreferences: normalizeLearnPreferences(actions?.learnPreferences),
   };
 }
 
@@ -268,9 +335,11 @@ export async function chatTodayCompanion(
       ChatActionSchema,
       { userId, action: "today_chat" },
     );
+    const actions = mergePlanIntent(result.actions, lastUser);
+    await persistLearnedPreferences(userId, actions.learnPreferences);
     return {
       reply: result.reply,
-      actions: mergePlanIntent(result.actions, lastUser),
+      actions,
     };
   } catch (err) {
     if (err instanceof InsufficientCreditsError) throw err;
@@ -295,6 +364,7 @@ export async function chatTodayCompanion(
           missedItems: [],
           deferToTomorrow: false,
           replanRemainder: false,
+          learnPreferences: [],
         },
         lastUser,
       ),

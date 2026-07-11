@@ -22,10 +22,11 @@ sequenceDiagram
   API-->>Browser: JSON
 ```
 
-1. User signs in via Supabase Auth in the browser ([`WebApp/kyro/lib/supabase/client.ts`](../WebApp/kyro/lib/supabase/client.ts)).
-2. [`WebApp/kyro/lib/api/client.ts`](../WebApp/kyro/lib/api/client.ts) reads the session and sends `Authorization: Bearer <access_token>` to the backend.
-3. [`Backend/src/middleware/auth.ts`](../Backend/src/middleware/auth.ts) validates the JWT and sets `req.user`.
+1. User signs in via Supabase Auth in the browser ([`WebApp/kyro/lib/supabase/client.ts`](../../WebApp/kyro/lib/supabase/client.ts)).
+2. [`WebApp/kyro/lib/api/client.ts`](../../WebApp/kyro/lib/api/client.ts) reads the session and sends `Authorization: Bearer <access_token>` to the backend.
+3. [`Backend/src/middleware/auth.ts`](../src/middleware/auth.ts) validates the JWT and sets `req.user`.
 4. Route handlers call `services/*` — never raw Supabase from the frontend for app data.
+5. After auth, Next middleware + [`post-auth.ts`](../../WebApp/kyro/lib/auth/post-auth.ts) send users without a profile to `/onboarding`.
 
 Public exceptions:
 
@@ -54,11 +55,16 @@ Entry point: [`Backend/src/index.ts`](../Backend/src/index.ts) mounts routers an
 
 | Folder | Purpose |
 |--------|---------|
-| [`WebApp/kyro/app/`](../WebApp/kyro/app/) | App Router pages |
-| [`WebApp/kyro/components/app/`](../WebApp/kyro/components/app/) | Authenticated UI (Today, Calendar, Settings, …) |
-| [`WebApp/kyro/lib/api/`](../WebApp/kyro/lib/api/) | Thin wrappers over `apiFetch` |
-| [`WebApp/kyro/lib/billing/`](../WebApp/kyro/lib/billing/) | Checkout drivers (Paddle.js) |
-| [`WebApp/kyro/middleware.ts`](../WebApp/kyro/middleware.ts) | Session refresh and route guards |
+| [`WebApp/kyro/app/`](../../WebApp/kyro/app/) | App Router pages |
+| [`WebApp/kyro/components/app/`](../../WebApp/kyro/components/app/) | Authenticated UI (Today, Calendar, Settings, …) |
+| [`WebApp/kyro/components/onboarding/`](../../WebApp/kyro/components/onboarding/) | First-run flow (unload demo, vision, …) |
+| [`WebApp/kyro/lib/api/`](../../WebApp/kyro/lib/api/) | Thin wrappers over `apiFetch` |
+| [`WebApp/kyro/lib/auth/`](../../WebApp/kyro/lib/auth/) | Post-auth redirects, protected path lists |
+| [`WebApp/kyro/lib/billing/`](../../WebApp/kyro/lib/billing/) | Checkout drivers (Paddle.js) |
+| [`WebApp/kyro/lib/dictation-support.ts`](../../WebApp/kyro/lib/dictation-support.ts) | Browser STT capability detection |
+| [`WebApp/kyro/middleware.ts`](../../WebApp/kyro/middleware.ts) | Session refresh and route guards |
+
+Auth / onboarding gate: [flows/onboarding-and-auth.md](flows/onboarding-and-auth.md). Dictation: [flows/dictation.md](flows/dictation.md).
 
 ## Route mount table
 
@@ -117,5 +123,8 @@ All authenticated AI uses `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`.
 
 ## Related docs
 
-- [data-model.md](data-model.md) — tables and constraints
-- [flows/](flows/) — feature-specific sequence diagrams
+- [data-model.md](data-model.md) — tables, Inbox goal, constraints
+- [flows/onboarding-and-auth.md](flows/onboarding-and-auth.md) — profile gate and redirects
+- [flows/dictation.md](flows/dictation.md) — browser voice dictation
+- [flows/](flows/) — other feature-specific sequence diagrams
+- [../AGENTS.md](../AGENTS.md) — backend coding conventions for agents

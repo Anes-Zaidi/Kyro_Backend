@@ -288,6 +288,45 @@ async function handleReplanRemainderNo(): Promise<FollowUpHandlerResult> {
   };
 }
 
+async function handlePlanAfterUnloadYes(
+  userId: string,
+  localDate: string,
+  tz: string | null,
+): Promise<FollowUpHandlerResult> {
+  const dayEvents = await getDayEvents(userId, localDate, tz);
+  const allDay = filterAllDayEvents(dayEvents);
+  if (allDay.length > 0) {
+    return {
+      reply: allDayBlockedReply(allDay),
+      followUp: buildAllDayBlockedFollowUp(allDay),
+    };
+  }
+
+  try {
+    const planning = await runUserPlanning(
+      userId,
+      undefined,
+      "User confirmed unload items; plan today around them.",
+    );
+    return handlePlanningResult(planning);
+  } catch (err) {
+    return recoverPlanningFailure(
+      userId,
+      localDate,
+      tz,
+      err,
+      "I couldn't plan your day just now.",
+    );
+  }
+}
+
+async function handlePlanAfterUnloadNo(): Promise<FollowUpHandlerResult> {
+  return {
+    reply:
+      "Sounds good — I'll leave today's plan as is. Ask me to plan whenever you're ready.",
+  };
+}
+
 export async function runFollowUpAction(
   userId: string,
   action: string,
@@ -394,6 +433,12 @@ export async function runFollowUpAction(
 
     case "replan_remainder_no":
       return handleReplanRemainderNo();
+
+    case "plan_after_unload_yes":
+      return handlePlanAfterUnloadYes(userId, localDate, tz);
+
+    case "plan_after_unload_no":
+      return handlePlanAfterUnloadNo();
 
     default:
       return { reply: "" };

@@ -1,5 +1,5 @@
 import { createIdea } from "../db/ideas";
-import { getGoals, createGoal } from "../db/goals";
+import { createGoal, ensureInboxGoal, getGoals } from "../db/goals";
 import { createTask } from "../db/tasks";
 import { createReminder } from "../db/reminders";
 import { upsertPreference } from "../db/preferences";
@@ -52,23 +52,7 @@ export async function resolveGoalId(
 }
 
 export async function getOrCreateInboxGoal(userId: string) {
-  const profile = await getProfile(userId);
-  if (profile?.inbox_goal_id) {
-    const goals = await getGoals(userId);
-    const existing = goals.find((g) => g.id === profile.inbox_goal_id);
-    if (existing) return existing;
-  }
-
-  const goal = await createGoal(userId, {
-    title: "Inbox",
-    description: "Quick tasks captured from brain dump",
-    status: "active",
-    priority: 1,
-    progress: 0,
-  });
-
-  await upsertProfile(userId, { inbox_goal_id: goal.id });
-  return goal;
+  return ensureInboxGoal(userId);
 }
 
 export async function applyBrainDumpItemAuto(

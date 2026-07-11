@@ -6,6 +6,7 @@ import {
   monthlyCreditAllowance,
 } from "../config/credits";
 import { getProfile, upsertProfile } from "./db/profile";
+import { trackServerEvent } from "./analytics/posthog";
 
 export class InsufficientCreditsError extends Error {
   status = 402;
@@ -114,6 +115,6 @@ export async function consumeCredits(
     ai_credits_period: profile.ai_credits_period ?? currentPeriodKey(profile.timezone),
   });
 
-  void action;
+  trackServerEvent(userId, "server_credits_consumed", { action, cost });
   return getCreditStatus(userId);
 }

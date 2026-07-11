@@ -1,6 +1,6 @@
 # Data model
 
-Types are generated from Supabase: `npm run get-types` in Backend → [`Backend/src/types/database.types.ts`](../Backend/src/types/database.types.ts).
+Types are generated from Supabase: `npm run get-types` in Backend → [`Backend/src/types/database.types.ts`](../src/types/database.types.ts).
 
 ## Entity relationship (core)
 
@@ -26,9 +26,9 @@ erDiagram
 
 | Table | Purpose |
 |-------|---------|
-| `profiles` | User settings: timezone, sleep/wake, planning_mode, subscription |
+| `profiles` | User settings: timezone, sleep/wake, `planning_mode` (`daily` \| `weekly` default \| `biweekly`), `weekly_plan_day`, subscription, `inbox_goal_id` |
 | `life_areas` | Goal categories (color, icon) |
-| `goals` | Long-term outcomes with priority and progress |
+| `goals` | Long-term outcomes with priority and progress (includes system **"Inbox"** goal) |
 | `milestones` | Sub-goals under a goal |
 | `tasks` | Action items under milestones |
 | `schedule_items` | Time blocks on the calendar (AI-planned or linked to tasks/events) |
@@ -38,7 +38,7 @@ erDiagram
 | `journal_entries` | Private journal text and mood |
 | `brain_dumps` | Inbox captures with classification |
 | `reminders` | Standalone reminders |
-| `learned_preferences` | AI-extracted user patterns |
+| `learned_preferences` | AI-extracted user patterns; `source_event_id` is **text** (UUID event ids or keys like `profile:planning_style`); `source: conversation` is written by Today companion from durable chat statements |
 | `oauth_connections` | Encrypted tokens (Google, etc.) |
 | `billing_events` | Webhook idempotency |
 | `notification_preferences` | Per-channel notification toggles |
@@ -56,7 +56,7 @@ Unique key: `(user_id, local_date, slot)`.
 
 ## `planning_trigger` (on `planning_runs`)
 
-Includes: `scheduled_nightly`, `scheduled_weekly`, `preference_change`, `evening_reflection`, and others per enum in database types.
+Includes: `scheduled_nightly`, `scheduled_weekly`, `scheduled_biweekly`, `preference_change`, `evening_reflection`, and others per enum in database types.
 
 ## `schedule_items` constraint
 
@@ -75,6 +75,19 @@ CHECK (
 
 AI-generated breaks and focus blocks have `planning_run_id` set but may have null `task_id` and `calendar_event_id`. Manual inserts must satisfy the same rule.
 
+## System Inbox goal
+
+Unstructured tasks and brain-dump captures land under a goal titled **"Inbox"** (`INBOX_GOAL_TITLE` in [`Backend/src/services/db/goals.ts`](../src/services/db/goals.ts)).
+
+| Rule | Detail |
+|------|--------|
+| Resolver | Always use `ensureInboxGoal` (brain dump uses `getOrCreateInboxGoal` → same function) |
+| Duplicates | Multiple Inbox rows can exist historically — **never** `.maybeSingle()` on title alone (causes `PGRST116` on `GET /api/tasks`) |
+| Choice | Prefer `profiles.inbox_goal_id` if it matches an Inbox goal; else oldest by `created_at` |
+| Onboarding | May create an Inbox goal **before** a profile exists — do **not** stub-insert a profile just to set `inbox_goal_id` |
+
+See [flows/onboarding-and-auth.md](flows/onboarding-and-auth.md).
+
 ## Privacy boundaries
 
 | Data | Sent to LLM? |
@@ -84,7 +97,7 @@ AI-generated breaks and focus blocks have `planning_run_id` set but may have nul
 | Goals, tasks, preferences, profile | Yes (planning / today companion) |
 | Brain dump raw text | Yes (classification flow) |
 
-The journal UI trust copy depends on [`Backend/src/services/ai/reflection.ts`](../Backend/src/services/ai/reflection.ts) only reading schedule titles — do not add journal content to reflection or planner prompts.
+The journal UI trust copy depends on [`Backend/src/services/ai/reflection.ts`](../src/services/ai/reflection.ts) only reading schedule titles — do not add journal content to reflection or planner prompts.
 
 ## Migrations (canonical path)
 

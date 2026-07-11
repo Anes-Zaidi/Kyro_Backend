@@ -39,3 +39,21 @@ export async function getLatestPlanningRun(userId: string) {
   if (error) throw error;
   return data;
 }
+
+/** Latest run for a scheduled horizon trigger (weekly / biweekly). */
+export async function getLatestPlanningRunByTrigger(
+  userId: string,
+  trigger: Enums<"planning_trigger">,
+) {
+  const { data, error } = await supabaseAdmin
+    .from("planning_runs")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("trigger", trigger)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}

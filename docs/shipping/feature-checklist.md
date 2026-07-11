@@ -13,7 +13,10 @@ Copy this gate for every user-facing feature before merge or launch.
 
 - [ ] New routes added to `WebApp/kyro/components/app/app-shell.tsx` `NAV` (or intentionally omitted)
 - [ ] Deep links / `WebApp/kyro/lib/auth/post-auth.ts` redirect updated
+- [ ] New users: `?next=` only honored for app paths when profile exists (see [onboarding-and-auth](../flows/onboarding-and-auth.md))
 - [ ] Deferred v1.1 features commented/hidden consistently
+- [ ] If mic/dictation touched: Chrome/Edge + unsupported-browser messaging ([dictation](../flows/dictation.md))
+- [ ] If Inbox / tasks board touched: `ensureInboxGoal` handles duplicate Inbox rows (no `.maybeSingle()` on title)
 
 ## Guided tour
 

@@ -52,6 +52,88 @@ export type Database = {
           },
         ]
       }
+      brain_dump_items: {
+        Row: {
+          action_status: Database["public"]["Enums"]["brain_dump_action_status"]
+          brain_dump_id: string
+          classification: Database["public"]["Enums"]["brain_dump_classification"]
+          content: string
+          created_at: string | null
+          id: string
+          linked_entity_id: string | null
+          linked_entity_type:
+            | Database["public"]["Enums"]["linked_entity_type"]
+            | null
+          reasoning: string | null
+          sort_order: number
+          suggest_reminder_at: string | null
+          suggested_goal_id: string | null
+          suggested_title: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          action_status?: Database["public"]["Enums"]["brain_dump_action_status"]
+          brain_dump_id: string
+          classification: Database["public"]["Enums"]["brain_dump_classification"]
+          content: string
+          created_at?: string | null
+          id?: string
+          linked_entity_id?: string | null
+          linked_entity_type?:
+            | Database["public"]["Enums"]["linked_entity_type"]
+            | null
+          reasoning?: string | null
+          sort_order?: number
+          suggest_reminder_at?: string | null
+          suggested_goal_id?: string | null
+          suggested_title?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          action_status?: Database["public"]["Enums"]["brain_dump_action_status"]
+          brain_dump_id?: string
+          classification?: Database["public"]["Enums"]["brain_dump_classification"]
+          content?: string
+          created_at?: string | null
+          id?: string
+          linked_entity_id?: string | null
+          linked_entity_type?:
+            | Database["public"]["Enums"]["linked_entity_type"]
+            | null
+          reasoning?: string | null
+          sort_order?: number
+          suggest_reminder_at?: string | null
+          suggested_goal_id?: string | null
+          suggested_title?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brain_dump_items_brain_dump_id_fkey"
+            columns: ["brain_dump_id"]
+            isOneToOne: false
+            referencedRelation: "brain_dumps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brain_dump_items_suggested_goal_id_fkey"
+            columns: ["suggested_goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brain_dump_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brain_dumps: {
         Row: {
           classification_error: string | null
@@ -89,207 +171,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "brain_dumps_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      brain_dump_items: {
-        Row: {
-          action_status: Database["public"]["Enums"]["brain_dump_action_status"]
-          brain_dump_id: string
-          classification: Database["public"]["Enums"]["brain_dump_classification"]
-          content: string
-          created_at: string | null
-          id: string
-          linked_entity_id: string | null
-          linked_entity_type:
-            | Database["public"]["Enums"]["linked_entity_type"]
-            | null
-          reasoning: string | null
-          sort_order: number
-          suggested_goal_id: string | null
-          suggested_title: string | null
-          suggest_reminder_at: string | null
-          updated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          action_status?: Database["public"]["Enums"]["brain_dump_action_status"]
-          brain_dump_id: string
-          classification: Database["public"]["Enums"]["brain_dump_classification"]
-          content: string
-          created_at?: string | null
-          id?: string
-          linked_entity_id?: string | null
-          linked_entity_type?:
-            | Database["public"]["Enums"]["linked_entity_type"]
-            | null
-          reasoning?: string | null
-          sort_order?: number
-          suggested_goal_id?: string | null
-          suggested_title?: string | null
-          suggest_reminder_at?: string | null
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          action_status?: Database["public"]["Enums"]["brain_dump_action_status"]
-          brain_dump_id?: string
-          classification?: Database["public"]["Enums"]["brain_dump_classification"]
-          content?: string
-          created_at?: string | null
-          id?: string
-          linked_entity_id?: string | null
-          linked_entity_type?:
-            | Database["public"]["Enums"]["linked_entity_type"]
-            | null
-          reasoning?: string | null
-          sort_order?: number
-          suggested_goal_id?: string | null
-          suggested_title?: string | null
-          suggest_reminder_at?: string | null
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "brain_dump_items_brain_dump_id_fkey"
-            columns: ["brain_dump_id"]
-            isOneToOne: false
-            referencedRelation: "brain_dumps"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "brain_dump_items_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      ideas: {
-        Row: {
-          column_id: string | null
-          created_at: string | null
-          description: string | null
-          id: string
-          life_area_id: string | null
-          promoted_goal_id: string | null
-          promoted_task_id: string | null
-          source: Database["public"]["Enums"]["idea_source"]
-          source_brain_dump_item_id: string | null
-          status: Database["public"]["Enums"]["idea_status"]
-          title: string
-          updated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          column_id?: string | null
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          life_area_id?: string | null
-          promoted_goal_id?: string | null
-          promoted_task_id?: string | null
-          source?: Database["public"]["Enums"]["idea_source"]
-          source_brain_dump_item_id?: string | null
-          status?: Database["public"]["Enums"]["idea_status"]
-          title: string
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          column_id?: string | null
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          life_area_id?: string | null
-          promoted_goal_id?: string | null
-          promoted_task_id?: string | null
-          source?: Database["public"]["Enums"]["idea_source"]
-          source_brain_dump_item_id?: string | null
-          status?: Database["public"]["Enums"]["idea_status"]
-          title?: string
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "ideas_life_area_id_fkey"
-            columns: ["life_area_id"]
-            isOneToOne: false
-            referencedRelation: "life_areas"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ideas_promoted_goal_id_fkey"
-            columns: ["promoted_goal_id"]
-            isOneToOne: false
-            referencedRelation: "goals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ideas_promoted_task_id_fkey"
-            columns: ["promoted_task_id"]
-            isOneToOne: false
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ideas_source_brain_dump_item_id_fkey"
-            columns: ["source_brain_dump_item_id"]
-            isOneToOne: false
-            referencedRelation: "brain_dump_items"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ideas_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "ideas_column_id_fkey"
-            columns: ["column_id"]
-            isOneToOne: false
-            referencedRelation: "idea_columns"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      idea_columns: {
-        Row: {
-          created_at: string | null
-          display_order: number
-          id: string
-          name: string
-          updated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          display_order?: number
-          id?: string
-          name: string
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          display_order?: number
-          id?: string
-          name?: string
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "idea_columns_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -388,44 +269,6 @@ export type Database = {
           },
         ]
       }
-      feature_requests: {
-        Row: {
-          created_at: string | null
-          description: string | null
-          id: string
-          status: Database["public"]["Enums"]["feature_request_status"]
-          title: string
-          updated_at: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          status?: Database["public"]["Enums"]["feature_request_status"]
-          title: string
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          description?: string | null
-          id?: string
-          status?: Database["public"]["Enums"]["feature_request_status"]
-          title?: string
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "feature_requests_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       feature_request_votes: {
         Row: {
           created_at: string | null
@@ -458,6 +301,44 @@ export type Database = {
           },
           {
             foreignKeyName: "feature_request_votes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feature_requests: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          status: Database["public"]["Enums"]["feature_request_status"]
+          title: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["feature_request_status"]
+          title: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["feature_request_status"]
+          title?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_requests_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -521,6 +402,132 @@ export type Database = {
           },
           {
             foreignKeyName: "goals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      idea_columns: {
+        Row: {
+          created_at: string | null
+          display_order: number
+          id: string
+          name: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          name: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          display_order?: number
+          id?: string
+          name?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "idea_columns_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ideas: {
+        Row: {
+          column_id: string | null
+          created_at: string | null
+          description: string | null
+          id: string
+          life_area_id: string | null
+          promoted_goal_id: string | null
+          promoted_task_id: string | null
+          source: Database["public"]["Enums"]["idea_source"]
+          source_brain_dump_item_id: string | null
+          status: Database["public"]["Enums"]["idea_status"]
+          title: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          column_id?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          life_area_id?: string | null
+          promoted_goal_id?: string | null
+          promoted_task_id?: string | null
+          source?: Database["public"]["Enums"]["idea_source"]
+          source_brain_dump_item_id?: string | null
+          status?: Database["public"]["Enums"]["idea_status"]
+          title: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          column_id?: string | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          life_area_id?: string | null
+          promoted_goal_id?: string | null
+          promoted_task_id?: string | null
+          source?: Database["public"]["Enums"]["idea_source"]
+          source_brain_dump_item_id?: string | null
+          status?: Database["public"]["Enums"]["idea_status"]
+          title?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ideas_column_id_fkey"
+            columns: ["column_id"]
+            isOneToOne: false
+            referencedRelation: "idea_columns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_life_area_id_fkey"
+            columns: ["life_area_id"]
+            isOneToOne: false
+            referencedRelation: "life_areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_promoted_goal_id_fkey"
+            columns: ["promoted_goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_promoted_task_id_fkey"
+            columns: ["promoted_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_source_brain_dump_item_id_fkey"
+            columns: ["source_brain_dump_item_id"]
+            isOneToOne: false
+            referencedRelation: "brain_dump_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ideas_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -873,7 +880,7 @@ export type Database = {
           {
             foreignKeyName: "product_reviews_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -967,7 +974,15 @@ export type Database = {
           wake_up_time?: string | null
           weekly_plan_day?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_inbox_goal_id_fkey"
+            columns: ["inbox_goal_id"]
+            isOneToOne: false
+            referencedRelation: "goals"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       push_subscriptions: {
         Row: {
@@ -1240,20 +1255,20 @@ export type Database = {
     Enums: {
       agent_output_slot: "morning" | "evening" | "night"
       billing_provider: "paddle" | "stripe"
-      brain_dump_classification:
-        | "goal"
-        | "task"
-        | "reminder"
-        | "journal_entry"
-        | "memory"
-        | "idea"
-        | "none"
       brain_dump_action_status:
         | "pending"
         | "auto_applied"
         | "confirmed"
         | "dismissed"
         | "failed"
+      brain_dump_classification:
+        | "goal"
+        | "task"
+        | "reminder"
+        | "journal_entry"
+        | "memory"
+        | "none"
+        | "idea"
       brain_dump_classification_status: "pending" | "completed" | "failed"
       calendar_event_type:
         | "meeting"
@@ -1291,7 +1306,7 @@ export type Database = {
         | "daily_digest"
         | "evening_reflection"
       oauth_provider: "google_calendar" | "notion" | "todoist" | "trello"
-      planning_horizon: "daily" | "weekly"
+      planning_horizon: "daily" | "weekly" | "biweekly"
       planning_style: "structured" | "balanced" | "flexible"
       planning_trigger:
         | "initial"
@@ -1305,6 +1320,7 @@ export type Database = {
         | "preference_change"
         | "scheduled_nightly"
         | "scheduled_weekly"
+        | "scheduled_biweekly"
       preference_category:
         | "timing"
         | "energy"
@@ -1456,21 +1472,21 @@ export const Constants = {
     Enums: {
       agent_output_slot: ["morning", "evening", "night"],
       billing_provider: ["paddle", "stripe"],
-      brain_dump_classification: [
-        "goal",
-        "task",
-        "reminder",
-        "journal_entry",
-        "memory",
-        "idea",
-        "none",
-      ],
       brain_dump_action_status: [
         "pending",
         "auto_applied",
         "confirmed",
         "dismissed",
         "failed",
+      ],
+      brain_dump_classification: [
+        "goal",
+        "task",
+        "reminder",
+        "journal_entry",
+        "memory",
+        "none",
+        "idea",
       ],
       brain_dump_classification_status: ["pending", "completed", "failed"],
       calendar_event_type: [
@@ -1482,6 +1498,8 @@ export const Constants = {
         "other",
       ],
       energy_level: ["low", "medium", "high"],
+      feature_request_status: ["open", "reviewing", "done"],
+      feature_vote_value: ["up", "down"],
       goal_status: ["active", "paused", "completed", "archived"],
       idea_source: ["manual", "brain_dump"],
       idea_status: ["saved", "exploring", "archived", "promoted"],
@@ -1511,7 +1529,7 @@ export const Constants = {
         "evening_reflection",
       ],
       oauth_provider: ["google_calendar", "notion", "todoist", "trello"],
-      planning_horizon: ["daily", "weekly"],
+      planning_horizon: ["daily", "weekly", "biweekly"],
       planning_style: ["structured", "balanced", "flexible"],
       planning_trigger: [
         "initial",
@@ -1525,6 +1543,7 @@ export const Constants = {
         "preference_change",
         "scheduled_nightly",
         "scheduled_weekly",
+        "scheduled_biweekly",
       ],
       preference_category: [
         "timing",

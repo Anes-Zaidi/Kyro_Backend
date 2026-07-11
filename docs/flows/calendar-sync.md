@@ -41,10 +41,21 @@ flowchart LR
   CE --> UI[Calendar view week grid]
 ```
 
-- Triggered on connect, manual sync (`POST /integrations/google/sync`), and calendar GET when connected
+- Triggered on connect, manual sync (`POST /integrations/google/sync`), calendar GET when connected, **Today GET** via `refreshCalendarIfStale` (if `last_sync_at` older than 20 minutes), and the **scheduler** (same helper, capped users per tick)
 - All-day events stored at noon UTC for consistent local display
 - Week overlap query: [`Backend/src/services/db/calendar.ts`](../../Backend/src/services/db/calendar.ts)
 - **Tombstones:** cancelled or missing Google events are removed from `calendar_events` (synced rows only)
+- `refreshCalendarIfStale` also best-effort imports the following week so biweekly/weekly planning stays accurate
+
+## Automatic resync
+
+No Google push webhooks in v1. Freshness is throttled:
+
+| Trigger | Behavior |
+|---------|----------|
+| Scheduler (~60s) | Up to a few connected users per tick with stale `last_sync_at` |
+| `GET /api/today` | Fire-and-forget stale refresh |
+| Manual / Calendar page / pre-plan | Unchanged |
 
 ## Export (Kyro → Google)
 

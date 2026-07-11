@@ -56,26 +56,30 @@ Use the [feature shipping checklist](../../docs/shipping/feature-checklist.md) f
 
 **V1 loop (brain dump focus):**
 
-- [ ] Sign up → **11-step conversion onboarding** → `/today?welcome=1&tab=brain-dump`
-- [ ] Onboarding step 7: real brain dump classify (1 credit)
+- [ ] Sign up → **conversion onboarding** → `/today?welcome=1` (not bounced to `/` mid-flow)
+- [ ] Auth without profile: `/`, `/login`, `/signup` redirect to `/onboarding`
+- [ ] Onboarding unload: brain dump works **without** creating a stub profile / ejecting to `/today`
+- [ ] Mic dictation (Chrome/Edge): Listening… + interim/final text; Firefox/Safari: disabled + type instead
+- [ ] Onboarding: real brain dump classify (1 credit)
 - [ ] Onboarding: no plan picker / checkout during launch
-- [ ] Guided tour: all 5 steps advance (typewriter demo → review → follow-up chips → tabs)
+- [ ] Guided tour: all steps advance (typewriter demo → review → follow-up chips → tabs)
 - [ ] Tour demo confirm → item visible in Tasks, Ideas, Goals, or Reminders
 - [ ] Tasks tour: demo inbox tasks + Reminders tab (email when due)
 - [ ] Goals tour: demo goal breakdown with follow-up chips → real milestones
+- [ ] `GET /api/tasks` succeeds even if user has duplicate Inbox goals
 - [ ] Classification failure → retry button works
 - [ ] Confirm/dismiss API failure → inline error on row
+- [ ] Home is one unified chat (unload + plan); no separate Unload tab
+- [ ] Unload in chat → item cards appear inline → confirm/dismiss → plan-after-unload chip
+- [ ] Plan day → schedule appears + optional Google export
+- [ ] Missed-item chips: remove / reschedule flow
+- [ ] "Yes" to schedule adjustment replans successfully (no false success)
+- [ ] Calendar in primary nav; `/calendar` loads week grid; hour column shows **0 AM … 11 PM** (24 slots); morning and evening events position correctly
+- [ ] Calendar edits sync to Google when connected
 
 **Deferred to v1.1 (keep hidden in UI):**
 
-- Plan & schedule tab, Calendar nav, initial `triggerPlan("initial")` on onboarding
-
-**v1.1+ (when re-enabled):**
-
-- [ ] Plan day → schedule appears + optional Google export
-- [ ] Missed-item chips: remove / reschedule flow
-- [ ] Calendar edits sync to Google when connected
-- [ ] “Yes” to schedule adjustment replans successfully (no false success)
+- Initial `triggerPlan("initial")` on onboarding
 
 ## Legal & billing
 

@@ -1,11 +1,13 @@
 import { supabaseAdmin } from "../../lib/supabase";
-import { subtractMinutesFromTime, localDateKey } from "../../lib/dates";
+import { subtractMinutesFromTime, localDateKey, addDays } from "../../lib/dates";
 import { isEmailConfigured } from "./email";
 import { isPushConfigured } from "./push";
 import { deliverNotification } from "./dispatch";
 import { runPlanningForUser } from "../ai/run-planning";
 import { generateReflectionPrompt } from "../ai/reflection";
 import { upsertAgentOutput } from "../db/agent_outputs";
+import { getLatestPlanningRunByTrigger } from "../db/planning";
+import { refreshCalendarIfStale } from "../integrations/google-calendar";
 
 const TICK_MS = 60_000;
 const digestsSentToday = new Set<string>();
@@ -13,6 +15,7 @@ const deadlinesSentToday = new Set<string>();
 const planningSentToday = new Set<string>();
 const eveningReflectionSentToday = new Set<string>();
 const DEADLINE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const CALENDAR_SYNC_PER_TICK = 5;
 
 let started = false;
 
@@ -35,6 +38,7 @@ async function tick() {
   try {
     await processDueReminders();
     await processScheduledPlanning();
+    await processStaleCalendarImports();
     await processDailyDigests();
     await processEveningReflection();
     await processDeadlines();
@@ -118,7 +122,7 @@ async function processScheduledPlanning() {
   const { data, error } = await supabaseAdmin
     .from("profiles")
     .select(
-      "id, sleep_time, timezone, planning_mode, weekly_plan_day, subscription_tier",
+      "id, sleep_time, timezone, planning_mode, weekly_plan_day",
     )
     .not("sleep_time", "is", null);
 
@@ -132,11 +136,15 @@ async function processScheduledPlanning() {
     const planTime = subtractMinutesFromTime(sleep, 60);
     if (localHhMm(profile.timezone) !== planTime) continue;
 
-    const mode = profile.planning_mode ?? "daily";
-    if (mode === "weekly") {
-      if (profile.subscription_tier !== "pro") continue;
+    const mode = profile.planning_mode ?? "weekly";
+    if (mode === "weekly" || mode === "biweekly") {
       const day = profile.weekly_plan_day;
       if (day == null || localWeekday(profile.timezone) !== day) continue;
+
+      if (mode === "biweekly") {
+        const due = await isBiweeklyDue(profile.id, profile.timezone);
+        if (!due) continue;
+      }
     }
 
     const dateKey = localDateKey(profile.timezone);
@@ -147,6 +155,49 @@ async function processScheduledPlanning() {
     void runPlanningForUser(profile.id, { immediate: false }).catch((err) =>
       console.error("[scheduler] planning failed for", profile.id, err),
     );
+  }
+}
+
+async function isBiweeklyDue(
+  userId: string,
+  timezone: string | null,
+): Promise<boolean> {
+  const last = await getLatestPlanningRunByTrigger(
+    userId,
+    "scheduled_biweekly",
+  );
+  if (!last?.created_at) return true;
+
+  const today = localDateKey(timezone);
+  const lastDate = localDateKey(timezone, new Date(last.created_at));
+  // Due when at least 14 local days have passed since the last biweekly run
+  return today >= addDays(lastDate, 14);
+}
+
+async function processStaleCalendarImports() {
+  const { data, error } = await supabaseAdmin
+    .from("oauth_connections")
+    .select("user_id")
+    .eq("provider", "google_calendar")
+    .eq("needs_reauth", false)
+    .limit(CALENDAR_SYNC_PER_TICK * 3);
+
+  if (error) throw error;
+  if (!data?.length) return;
+
+  let ran = 0;
+  for (const row of data) {
+    if (ran >= CALENDAR_SYNC_PER_TICK) break;
+    try {
+      const result = await refreshCalendarIfStale(row.user_id);
+      if (result.ran) ran += 1;
+    } catch (err) {
+      console.error(
+        "[scheduler] calendar refresh failed for",
+        row.user_id,
+        err,
+      );
+    }
   }
 }
 

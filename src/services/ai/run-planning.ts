@@ -7,6 +7,7 @@ import {
   storeOpeningMessage,
 } from "./today-companion";
 import { clearTodayOpeningCached } from "../cache/ephemeral-messages";
+import { trackServerEvent } from "../analytics/posthog";
 
 export type RunPlanningOptions = {
   immediate?: boolean;
@@ -23,6 +24,13 @@ function planOptions(options: RunPlanningOptions) {
     scheduleAllDayEventIds: options.scheduleAllDayEventIds,
     planningNote: options.planningNote ?? null,
   };
+}
+
+function durationBucket(startedAt: number): "lt2s" | "2-5s" | "5s+" {
+  const elapsed = Date.now() - startedAt;
+  if (elapsed < 2_000) return "lt2s";
+  if (elapsed < 5_000) return "2-5s";
+  return "5s+";
 }
 
 async function persistOpeningMessage(
@@ -52,18 +60,53 @@ export async function runPlanningForUser(
   const profile = await getProfile(userId);
   if (!profile) throw new Error("Profile not found");
 
-  const mode = profile.planning_mode ?? "daily";
-  const isPro = profile.subscription_tier === "pro";
+  const mode = profile.planning_mode ?? "weekly";
+  const daysPlanned = mode === "biweekly" ? 14 : mode === "weekly" ? 7 : 1;
+  const trigger =
+    options.trigger ??
+    (options.immediate
+      ? "preference_change"
+      : mode === "biweekly"
+        ? "scheduled_biweekly"
+        : mode === "weekly"
+          ? "scheduled_weekly"
+          : "scheduled_nightly");
+  const startedAt = Date.now();
 
-  if (mode === "weekly" && !isPro) {
-    return runDailyPlanning(userId, profile.timezone, options);
+  try {
+    const result =
+      mode === "biweekly"
+        ? await runHorizonPlanning(userId, profile.timezone, options, {
+            mode: "biweekly",
+            dayCount: 14,
+            scheduledTrigger: "scheduled_biweekly",
+          })
+        : mode === "weekly"
+          ? await runHorizonPlanning(userId, profile.timezone, options, {
+              mode: "weekly",
+              dayCount: 7,
+              scheduledTrigger: "scheduled_weekly",
+            })
+          : await runDailyPlanning(userId, profile.timezone, options);
+
+    trackServerEvent(userId, "server_planning_run", {
+      mode,
+      days_planned: daysPlanned,
+      trigger,
+      empty: result.empty,
+      duration_ms_bucket: durationBucket(startedAt),
+    });
+    return result;
+  } catch (err) {
+    trackServerEvent(userId, "server_planning_run", {
+      mode,
+      days_planned: daysPlanned,
+      trigger,
+      empty: false,
+      duration_ms_bucket: durationBucket(startedAt),
+    });
+    throw err;
   }
-
-  if (mode === "weekly") {
-    return runWeeklyPlanning(userId, profile.timezone, options);
-  }
-
-  return runDailyPlanning(userId, profile.timezone, options);
 }
 
 async function runDailyPlanning(
@@ -101,14 +144,19 @@ async function runDailyPlanning(
   return { mode: "daily" as const, daysPlanned: 1, ...result };
 }
 
-async function runWeeklyPlanning(
+async function runHorizonPlanning(
   userId: string,
   timezone: string | null,
   options: RunPlanningOptions,
+  horizon: {
+    mode: "weekly" | "biweekly";
+    dayCount: number;
+    scheduledTrigger: Enums<"planning_trigger">;
+  },
 ) {
   const trigger =
     options.trigger ??
-    (options.immediate ? "preference_change" : "scheduled_weekly");
+    (options.immediate ? "preference_change" : horizon.scheduledTrigger);
 
   const today = localDateKey(timezone);
   const start = options.immediate ? today : addDays(today, 1);
@@ -119,7 +167,7 @@ async function runWeeklyPlanning(
   }
 
   const opts = planOptions(options);
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < horizon.dayCount; i++) {
     const dateStr = addDays(start, i);
     lastResult = await generatePlan(userId, trigger, dateStr, undefined, opts);
   }
@@ -133,7 +181,11 @@ async function runWeeklyPlanning(
     );
   }
 
-  return { mode: "weekly" as const, daysPlanned: 7, ...lastResult! };
+  return {
+    mode: horizon.mode,
+    daysPlanned: horizon.dayCount,
+    ...lastResult!,
+  };
 }
 
 export function planningPrefsChanged(

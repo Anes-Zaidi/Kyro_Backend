@@ -33,7 +33,7 @@ const UpdateProfileSchema = z
     sleep_time: z.string().nullish(),
     preferred_work_start: z.string().nullish(),
     preferred_work_end: z.string().nullish(),
-    planning_mode: z.enum(["daily", "weekly"]).optional(),
+    planning_mode: z.enum(["daily", "weekly", "biweekly"]).optional(),
     weekly_plan_day: z.number().int().min(0).max(6).nullish(),
   })
   .strict();

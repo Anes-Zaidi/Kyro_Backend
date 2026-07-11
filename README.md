@@ -58,6 +58,13 @@ Route registration: [`src/index.ts`](src/index.ts)
 | `SUPABASE_JWKS_URL` | Yes | JWT validation |
 | `ENCRYPTION_KEY` | Yes | 32-byte hex for OAuth token encryption |
 
+### PostHog analytics (optional)
+
+| Variable | Description |
+|----------|-------------|
+| `POSTHOG_API_KEY` | Server-side PostHog project key; analytics are disabled when unset |
+| `POSTHOG_HOST` | Optional PostHog host; defaults to `https://us.i.posthog.com` |
+
 ### OpenRouter (AI)
 
 | Variable | Required | Description |
@@ -152,5 +159,8 @@ Watch logs: `[scheduler]`, `[planner]`.
 ## Project docs
 
 - [Root README](../README.md)
-- [Architecture](../docs/architecture.md)
-- [Flow docs](../docs/flows/)
+- [Architecture](docs/architecture.md)
+- [Data model](docs/data-model.md)
+- [Flow docs](docs/flows/)
+- [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) — backend agent conventions
+- [Root AGENTS.md](../AGENTS.md) — monorepo conventions

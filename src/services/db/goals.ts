@@ -4,6 +4,7 @@ import type {
   TablesUpdate,
 } from "../../types/database.types";
 import { cancelScheduleItems } from "./schedule";
+import { getProfile, upsertProfile } from "./profile";
 
 export const INBOX_GOAL_TITLE = "Inbox";
 
@@ -13,26 +14,45 @@ export function isInboxGoal(goal: { title: string }) {
 
 /** System goal for unstructured tasks on the board Inbox column. */
 export async function ensureInboxGoal(userId: string) {
-  const { data: existing, error: findError } = await supabaseAdmin
+  const profile = await getProfile(userId);
+
+  const { data: matches, error: findError } = await supabaseAdmin
     .from("goals")
     .select("*")
     .eq("user_id", userId)
     .eq("title", INBOX_GOAL_TITLE)
-    .maybeSingle();
+    .order("created_at", { ascending: true });
+
+  const list = matches ?? [];
 
   if (findError) throw findError;
-  if (existing) return existing;
 
-  return createGoal(userId, {
-    title: INBOX_GOAL_TITLE,
-    description: "Quick captures before you sort them into goals.",
-    why: null,
-    priority: 1,
-    target_date: null,
-    life_area_id: null,
-    status: "active",
-    progress: 0,
-  });
+  if (list.length === 0) {
+    const goal = await createGoal(userId, {
+      title: INBOX_GOAL_TITLE,
+      description: "Quick captures before you sort them into goals.",
+      why: null,
+      priority: 1,
+      target_date: null,
+      life_area_id: null,
+      status: "active",
+      progress: 0,
+    });
+    if (profile) {
+      await upsertProfile(userId, { inbox_goal_id: goal.id });
+    }
+    return goal;
+  }
+
+  let chosen = list[0];
+  if (profile?.inbox_goal_id) {
+    const linked = list.find((g) => g.id === profile.inbox_goal_id);
+    if (linked) chosen = linked;
+  } else if (profile) {
+    await upsertProfile(userId, { inbox_goal_id: chosen.id });
+  }
+
+  return chosen;
 }
 
 /** Goals with their milestones (and each milestone's tasks) joined. */

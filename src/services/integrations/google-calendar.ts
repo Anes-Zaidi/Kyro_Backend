@@ -11,7 +11,7 @@ import {
   upsertConnection,
 } from "../db/oauth";
 import { supabaseAdmin } from "../../lib/supabase";
-import { weekBounds } from "../../lib/dates";
+import { weekBounds, localDateKey, addDays } from "../../lib/dates";
 import { getWeekSchedule } from "../db/schedule";
 import {
   deleteCalendarEventByExternalId,
@@ -19,6 +19,7 @@ import {
 } from "../db/calendar";
 import type { Tables, Json } from "../../types/database.types";
 import { buildGoogleEventBody } from "../../lib/google-event-body";
+import { trackServerEvent } from "../analytics/posthog";
 
 const SCOPE = "https://www.googleapis.com/auth/calendar";
 const PROVIDER = "google_calendar" as const;
@@ -526,6 +527,70 @@ export async function syncWeek(userId: string, weekStart?: string) {
   }
 
   return { ...importResult, exported, failed };
+}
+
+const STALE_SYNC_MS = 20 * 60 * 1000;
+
+function importedBucket(imported: number): "0" | "1" | "2-5" | "6+" {
+  if (imported === 0) return "0";
+  if (imported === 1) return "1";
+  if (imported <= 5) return "2-5";
+  return "6+";
+}
+
+/**
+ * Import current (+ next) week from Google when last sync is older than 20 minutes.
+ * Best-effort; safe to call from Today GET and the scheduler.
+ */
+export async function refreshCalendarIfStale(
+  userId: string,
+  options?: { maxAgeMs?: number },
+): Promise<{ ran: boolean; imported?: number; removed?: number }> {
+  if (!(await hasHealthyConnection(userId))) {
+    trackServerEvent(userId, "server_gcal_sync", { ran: false });
+    return { ran: false };
+  }
+
+  const conn = await getConnection(userId, PROVIDER);
+  const maxAge = options?.maxAgeMs ?? STALE_SYNC_MS;
+  if (conn?.last_sync_at) {
+    const age = Date.now() - new Date(conn.last_sync_at).getTime();
+    if (age < maxAge) {
+      trackServerEvent(userId, "server_gcal_sync", { ran: false });
+      return { ran: false };
+    }
+  }
+
+  try {
+    const profile = await supabaseAdmin
+      .from("profiles")
+      .select("timezone")
+      .eq("id", userId)
+      .maybeSingle();
+    const tz = profile.data?.timezone ?? null;
+    const today = localDateKey(tz);
+
+    const first = await importEvents(userId, today);
+    // Best-effort next week so horizon planning stays accurate
+    try {
+      await importEvents(userId, addDays(today, 7));
+    } catch (err) {
+      console.error("[gcal] next-week import failed:", err);
+    }
+
+    trackServerEvent(userId, "server_gcal_sync", {
+      ran: true,
+      imported_bucket: importedBucket(first.imported),
+    });
+    return {
+      ran: true,
+      imported: first.imported,
+      removed: first.removed,
+    };
+  } catch (err) {
+    trackServerEvent(userId, "server_gcal_sync", { ran: true });
+    throw err;
+  }
 }
 
 /** True if the user has a healthy google_calendar connection. */

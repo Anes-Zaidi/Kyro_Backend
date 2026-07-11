@@ -76,13 +76,21 @@ sequenceDiagram
 
 Chat always returns **200**. Empty plans and all-day blocks return **`followUp` chips** (not `planningError`). Hard failures set `planningError` in the handler reply only — the UI does not append a second error bubble.
 
+Companion `reply` text may include light Markdown (**bold**, lists, small comparison tables). The web UI renders it safely via `AssistantMarkdown` (no raw HTML).
+
+Durable lifestyle facts from chat (workout cadence, fitness goals, pacing) may be written to `learned_preferences` with `source: conversation` via `actions.learnPreferences`.
+
+Intent routing may use a zero-cost LLM verifier when the unload heuristic is ambiguous — see [unified-chat.md](unified-chat.md). Responses include `intentResolved` / `intentVia` for analytics.
+
 ### Kyro follow-up prompts
 
 Structured choice chips (Claude-style) under assistant messages. Types: [`Backend/src/lib/follow-up.ts`](../../Backend/src/lib/follow-up.ts), UI: [`WebApp/kyro/components/app/kyro-follow-up.tsx`](../../WebApp/kyro/components/app/kyro-follow-up.tsx).
 
-**Response fields:** `reply`, `followUp?`, `planning?`, `planningError?`, `scheduleCount?`
+**Response fields:** `reply`, `parts?`, `followUp?`, `planning?`, `planningError?`, `scheduleCount?`, `brainDumpId?`
 
-**Request body:** `messages[]` plus optional `followUpSelection: { promptId, optionId }`
+**Request body:** `messages[]` plus optional `followUpSelection: { promptId, optionId }` and `intentHint?: "unload" | "plan" | "auto"`
+
+See [unified-chat.md](unified-chat.md) for the `parts` protocol and the unload-in-chat intent router — this doc covers the companion/planning path only.
 
 | promptId | When | Options |
 |----------|------|---------|
@@ -127,13 +135,12 @@ sequenceDiagram
 
 ### When which date is planned
 
-| Trigger | Daily mode date | Weekly mode |
-|---------|-----------------|-------------|
-| **Immediate** (chat, settings, `POST /api/plan`) | **Today** (user timezone) | Today + next 6 days |
-| **Scheduled** (sleep − 1h) | **Tomorrow** | Next 7 days from tomorrow |
-| Weekly scheduled | — | Only on user's `weekly_plan_day` (Pro) |
+| Trigger | Daily | Weekly (default) | Biweekly |
+|---------|-------|------------------|----------|
+| **Immediate** (chat, settings, `POST /api/plan`) | **Today** | Today + next 6 days | Today + next 13 days |
+| **Scheduled** (sleep − 1h) | **Tomorrow** | Next 7 days from tomorrow, only on `weekly_plan_day` | Next 14 days from tomorrow, on `weekly_plan_day`, if ≥14 days since last `scheduled_biweekly` |
 
-Logic: [`Backend/src/services/ai/run-planning.ts`](../../Backend/src/services/ai/run-planning.ts).
+Logic: [`Backend/src/services/ai/run-planning.ts`](../../Backend/src/services/ai/run-planning.ts). Horizon modes are available to all tiers.
 
 Chat-triggered immediate plans use `planning_trigger: user_request` with `allowEmptyWithSummary: true` — empty LLM output returns summary + `followUp`, no schedule wipe.
 
@@ -164,7 +171,10 @@ Immediate replan clears today's Upstash key first via `clearTodayOpeningCached`.
 At `sleep_time − 1 hour` in the user's timezone ([`scheduler.ts`](../../Backend/src/services/notifications/scheduler.ts)):
 
 - Daily: plan tomorrow
-- Weekly (Pro): plan next 7 days starting tomorrow, only on `weekly_plan_day`
+- Weekly (default for all users): plan next 7 days starting tomorrow, only on `weekly_plan_day`
+- Biweekly: plan next 14 days starting tomorrow, only on `weekly_plan_day`, and only if the last `scheduled_biweekly` run was ≥ 14 local days ago
+
+Horizon modes are available to Free and Pro (no Pro gate).
 
 ## Manual plan API
 
@@ -208,5 +218,6 @@ Kyro-native events (`external_id = null`) are never auto-deleted. Today chat tri
 
 ## Related docs
 
+- [unified-chat.md](unified-chat.md)
 - [journal-and-cache.md](journal-and-cache.md)
 - [data-model.md](../data-model.md)

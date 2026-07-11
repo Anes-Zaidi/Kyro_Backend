@@ -44,6 +44,15 @@ describe("findFollowUpAction", () => {
     ).toBe("missed_item_reschedule_no");
   });
 
+  it("maps plan after unload prompt options", () => {
+    expect(
+      findFollowUpAction(FOLLOW_UP_PROMPT_IDS.PLAN_AFTER_UNLOAD, "yes_plan"),
+    ).toBe("plan_after_unload_yes");
+    expect(
+      findFollowUpAction(FOLLOW_UP_PROMPT_IDS.PLAN_AFTER_UNLOAD, "not_yet"),
+    ).toBe("plan_after_unload_no");
+  });
+
   it("returns null for unknown", () => {
     expect(findFollowUpAction("unknown", "nope")).toBeNull();
   });
